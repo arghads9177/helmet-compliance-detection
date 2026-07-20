@@ -1,0 +1,2 @@
+# helmet-compliance-detection
+ Industrial facilities require workers entering restricted or hazardous areas to wear safety helmets. Manual monitoring is inefficient and prone to human error.  The objective of this POC is to automatically detect workers entering the camera view without wearing a safety helmet and immediately generate an alert with supporting evidence.  Unlike the production system, this POC focuses on demonstrating the complete AI workflow from dataset preparation to real-time inference.
