@@ -1,3 +1,106 @@
 # Dataset Provenance
 
-_Source, collection date, labeling tool, format, class list, version, known issues. See also docs/workflow/._
+See `docs/workflow/dataset_plan.md` for the full plan. This file records what was
+actually built and where it came from.
+
+## Version `helmet-dataset-v2` (current) — GitHub helmet subset
+
+**Status: validated and pre-annotated, human review in progress. Not yet split, not yet
+trainable.** Machine-readable detail lives in `data/metadata/dataset_info.json`.
+
+### Source
+
+- **Dataset:** a hand-picked subset of a public **GitHub** helmet dataset. The filename
+  families in `data/raw/images/` — `000000.jpg`, `part2_*.jpg`, `PartA_*.jpg`,
+  `PartB_*.jpg` — identify it as SHWD ("Safety Helmet Wearing Dataset",
+  https://github.com/njvisionpower/Safety-Helmet-Wearing-Dataset) or a derivative of it.
+- **What was stored:** 654 images, selected by hand by the user (no subset script
+  involved). **Images only** — the source's Pascal-VOC annotations (`hat` = helmeted head,
+  `person` = bare head) were not stored, so this dataset's classes come from human review
+  rather than from the source labels.
+- **Local path:** `data/raw/images/`.
+
+### Intake validation (2026-07-22)
+
+`scripts/validation/validate_raw_images.py`, report at
+`data/metadata/raw_image_validation.json`:
+
+- 654 images scanned — **0 corrupt**, 0 zero-dimension. (The check decodes each file fully,
+  not just its header: `Image.verify()` alone passes truncated JPEGs that then fail during
+  training.)
+- **7 duplicate groups → 8 files removed, 646 usable images:**
+  - 2 exact (byte-identical, SHA-256): `001368.jpg` ≡ `000245.jpg`,
+    `part2_000506.jpg` ≡ `part2_000311.jpg`.
+  - 5 near-duplicate (identical perceptual hash): `000292.jpg` ≡ `000012.jpg`;
+    `000588.jpg`, `001351.jpg` ≡ `000050.jpg`; `000958.jpg` ≡ `000540.jpg`;
+    `PartA_00022.jpg` ≡ `PartA_00011.jpg`; `part2_000319.jpg` ≡ `part2_000013.jpg`.
+  - Every near-duplicate pair was inspected by eye before removal — all were the same
+    photograph at a different resolution or crop, not merely similar scenes.
+- Removed files were **quarantined**, not deleted: `data/interim/rejected/duplicates/`.
+
+### Pre-annotation (2026-07-22)
+
+`scripts/annotation/auto_label_persons.py` → `data/interim/auto_labels/`, report at
+`data/metadata/auto_label_report.json`, git commit `2ca6fc3`:
+
+1. `yolo11n.pt` (COCO pretrained, Ultralytics 8.4.102, from `artifacts/pretrained/`)
+   person detection, class 0 at confidence ≥ 0.4, boxes clipped to image bounds.
+2. No source annotations were available, so every person box was written with the
+   fallback class `no_helmet`.
+
+Result: **646 images, 2,508 person boxes, 13 images with no detections** (currently empty
+labels). Boxes are the automation's real contribution here; **the classes are not** — an
+unchanged box after review is a guess, not a confirmation. All 646 images are listed in
+`auto_label_report.json` → `images_without_helmet_signal` for exactly that reason.
+
+*Optional accelerator:* if SHWD's `Annotations/*.xml` are ever placed in
+`data/raw/annotations/`, re-running with `--source-annotations data/raw/annotations`
+classifies each person box geometrically (a `hat` box centred in the upper 30% of the
+person box → `helmet`) using `ml/preprocessing/relabel_person_boxes.py`.
+
+### Human review (in progress)
+
+Label Studio, one project over all 646 images — click-path in
+`docs/workflow/label_studio_review.md`. Annotation policy per spec §6.4: helmet in hand →
+`no_helmet`; facing away with a visible helmet → `helmet`; truncated person annotated only
+when head and torso are visible; a genuinely empty scene is submitted with no boxes as a
+background negative.
+
+Exported back to YOLO via `scripts/annotation/label_studio_to_yolo.py` →
+`data/interim/reviewed_labels/`.
+
+### Split & assembly (after review)
+
+`scripts/dataset_split/split_dataset.py` — 80/10/10, seed 42, stratified by each image's
+class composition (`helmet_only` / `no_helmet_only` / `mixed` / `background`) so val and
+test cannot end up starved of `no_helmet` examples. Writes
+`data/processed/{images,labels}/{train,val,test}/` + `dataset.yaml`,
+`data/metadata/splits/image_splits.csv`, and `data/metadata/statistics.csv`.
+
+### Known gaps
+
+`data/metadata/dataset_info.json` → `known_issues` is the single source of truth. In
+short: 646 images is under the spec's 1,500–3,000 target (a deliberate trade of size for a
+fully reviewed set), pre-annotation classes carry no information, 13 images have no boxes
+and may be detector misses, and the mobile-recording domain share is still 0%.
+
+## Version `helmet-dataset-v1` (Kaggle bootstrap) — removed 2026-07-22
+
+Built from **"Safety Helmet and Reflective Jacket"** (Kaggle user `niravnaik`,
+https://www.kaggle.com/datasets/niravnaik/safety-helmet-and-reflective-jacket): 1,200
+images relabeled from equipment boxes to person boxes by a person detector plus a
+helmet-zone geometry rule. After reviewing those auto-generated labels the user rejected
+the dataset for training, and all of it was deleted from the repo — `data/raw/kaggle_helmet/`,
+the assembled `data/processed/` tree, its split lists, and the three Kaggle-only scripts
+(`select_kaggle_subset.py`, `assemble_kaggle_dataset.py`, `relabel_cli.py`). It is fully
+re-downloadable from the URL above if ever wanted back.
+
+The version string `helmet-dataset-v1` is **retired, not reused**: the current dataset is
+`v2` so that no trained model's `metadata.json` can point at an ambiguous version.
+
+## Round 2 — mobile camera recordings (not started)
+
+Requires a physical recording session with the phone used for inference; see
+`docs/workflow/dataset_plan.md`. Tooling ready: `scripts/preprocessing/extract_frames.py`
+and `scripts/dataset_split/split_by_video.py` (frames must be split by source clip, never
+by `split_dataset.py`).

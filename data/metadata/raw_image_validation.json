@@ -1,0 +1,69 @@
+{
+  "images_dir": "data/raw/images",
+  "total_images": 654,
+  "corrupted": [],
+  "duplicate_groups": [
+    {
+      "kind": "exact",
+      "keep": "000245.jpg",
+      "drop": [
+        "001368.jpg"
+      ]
+    },
+    {
+      "kind": "exact",
+      "keep": "part2_000311.jpg",
+      "drop": [
+        "part2_000506.jpg"
+      ]
+    },
+    {
+      "kind": "near",
+      "keep": "000012.jpg",
+      "drop": [
+        "000292.jpg"
+      ]
+    },
+    {
+      "kind": "near",
+      "keep": "000050.jpg",
+      "drop": [
+        "000588.jpg",
+        "001351.jpg"
+      ]
+    },
+    {
+      "kind": "near",
+      "keep": "000540.jpg",
+      "drop": [
+        "000958.jpg"
+      ]
+    },
+    {
+      "kind": "near",
+      "keep": "PartA_00011.jpg",
+      "drop": [
+        "PartA_00022.jpg"
+      ]
+    },
+    {
+      "kind": "near",
+      "keep": "part2_000013.jpg",
+      "drop": [
+        "part2_000319.jpg"
+      ]
+    }
+  ],
+  "removed": [
+    "001368.jpg",
+    "part2_000506.jpg",
+    "000292.jpg",
+    "000588.jpg",
+    "001351.jpg",
+    "000958.jpg",
+    "PartA_00022.jpg",
+    "part2_000319.jpg"
+  ],
+  "action": "quarantined",
+  "kept_images": 646
+}

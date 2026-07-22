@@ -1,0 +1,127 @@
+# Human Review Pass — Label Studio
+
+Replaces CVAT (named in the spec/TDD) for the Phase 1.5 human-review step, per user
+preference. Functionally equivalent for this task: review auto-generated boxes, fix
+occlusions/overlaps/helmet-in-hand mislabels, export corrected YOLO labels.
+
+**What is being reviewed (as of 2026-07-22):** the 646 validated images in
+`data/raw/images/`, pre-annotated by `scripts/annotation/auto_label_persons.py`. The
+**boxes** come from a COCO person detector and are usually close; the **classes** are not
+information — the source dataset's own annotations were not stored, so every box was
+pre-set to `no_helmet`. Setting the correct class on every box is therefore the main job
+of this pass, not an occasional correction. `data/metadata/auto_label_report.json` lists
+every image lacking a helmet signal (currently all of them).
+
+One project covers the whole set — the train/val/test split is applied *after* review
+(`scripts/dataset_split/split_dataset.py`), so there is nothing per-split to keep aligned
+while reviewing.
+
+## 1. Start Label Studio with local file serving enabled
+
+Images are reviewed in place (not re-uploaded), so local-file-serving must be turned on and
+pointed at `data/raw/` — the task JSON references images as
+`/data/local-files/?d=images/<file>`, relative to that root.
+
+```bash
+cd /media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection
+export LABEL_STUDIO_LOCAL_FILES_SERVING_ENABLED=true
+export LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT="$(pwd)/data/raw"
+label-studio start
+```
+
+Opens `http://localhost:8080`. Create an account on first run (local only, no data leaves
+the machine).
+
+## 2. Create the review project
+
+1. **Create Project** → name it e.g. `helmet-review-v2`.
+2. **Labeling Setup** → **Code** tab → paste the contents of
+   `data/interim/label_studio/labeling_config.xml` → **Save**.
+3. **Settings → Cloud Storage → Add Source Storage → Local files.** Required even though
+   tasks are imported as JSON rather than synced from storage: Label Studio's
+   `/data/local-files/?d=...` endpoint 404s for any path unless a `LocalFilesImportStorage`
+   row exists covering it and the requesting user has permission on that project
+   (`io_storages/localfiles/views.py`). Set:
+   - **Absolute local path:**
+     `/media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection/data/raw`
+     (same value as `LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT` above)
+   - **Add Storage**, then **Sync** (registers the permission row; harmless no-op for task
+     count, since tasks come from the JSON import below).
+4. **Import** (top of the Data Manager) → upload
+   `data/interim/label_studio/review_tasks.json`. Each image appears with its
+   auto-generated person boxes pre-drawn as *predictions* (the "Predictions" toggle in the
+   labeling screen turns them into an editable annotation in one click).
+
+   If images still show "There was an issue loading URL from `$image` value" after adding
+   the storage, hard-refresh (Ctrl+Shift+R) — the labeling screen caches the 404 briefly.
+
+Regenerate the task file at any time with:
+
+```bash
+uv run python -m scripts.annotation.yolo_to_label_studio \
+    --images data/raw/images \
+    --labels data/interim/auto_labels \
+    --document-root data/raw \
+    --class-names data/metadata/class_names.txt \
+    --output data/interim/label_studio/review_tasks.json
+```
+
+## 3. Review
+
+Per task:
+
+- **Set the class on every box** — `helmet` (green) or `no_helmet` (red). Everything arrives
+  as `no_helmet`, so an unchanged box is indistinguishable from an unreviewed one; treat the
+  class as unset rather than as a suggestion.
+- Fix box geometry: drag/resize boxes that miss the person, delete spurious ones, and **add
+  people the detector missed** — small, distant, or heavily occluded people are exactly what
+  a nano-sized COCO detector drops.
+- Annotation policy (spec §6.4), applied uniformly: helmet in hand or under arm →
+  `no_helmet`; facing away with a helmet visible on the head → `helmet`; truncated person at
+  the frame edge → annotate only if head **and** torso are visible.
+- An image with genuinely no people is a valid **background negative** — submit it with no
+  boxes rather than skipping it. These are useful (5–10% of the set is the target), and the
+  split script counts them.
+
+Click **Submit** on each task: the export step below only picks up tasks with a submitted
+annotation.
+
+## 4. Export and convert back to YOLO
+
+**Data Manager → Export → JSON** (not "YOLO" — the converter expects Label Studio's native
+JSON so it can tell reviewed tasks from unreviewed ones). Save as
+`data/interim/label_studio/review_export.json`, then:
+
+```bash
+uv run python -m scripts.annotation.label_studio_to_yolo \
+    --export data/interim/label_studio/review_export.json \
+    --labels-output data/interim/reviewed_labels \
+    --class-names data/metadata/class_names.txt
+```
+
+Only tasks with a submitted annotation are written, so a partial review can be applied
+without clobbering the rest. Once the project is finished, re-run with
+`--require-all-reviewed` — it fails loudly instead of letting a stale auto-label reach
+training.
+
+## 5. QC, then split
+
+```bash
+uv run python -m scripts.validation.qc_annotations --labels data/interim/reviewed_labels --num-classes 2
+uv run python -m scripts.validation.class_balance_audit --labels data/interim/reviewed_labels
+
+uv run python -m scripts.dataset_split.split_dataset \
+    --images data/raw/images \
+    --labels data/interim/reviewed_labels \
+    --output data/processed \
+    --train 0.8 --val 0.1 --test 0.1 --seed 42
+```
+
+`split_dataset.py` refuses to run while any image lacks a label file — that guard is the
+signal that the review is not finished. It writes `data/processed/` +
+`dataset.yaml`, `data/metadata/splits/image_splits.csv`, and
+`data/metadata/statistics.csv`.
+
+Finally, update `data/metadata/dataset_info.json` (`review.completed: true`, real counts,
+resolved `known_issues`) and `data/README.md` so the dataset version recorded there
+describes what was actually built.

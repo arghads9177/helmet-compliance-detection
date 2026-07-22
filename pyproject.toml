@@ -4,7 +4,11 @@ version = "0.1.0"
 description = "Computer vision project: helmet-compliance-detection"
 requires-python = ">=3.11"
 dependencies = [
+    "imagehash>=4.3.2",
+    "opencv-python-headless>=5.0.0.93",
+    "pillow>=12.3.0",
     "pyyaml>=6.0",
+    "ultralytics>=8.4.102",
 ]
 
 [dependency-groups]

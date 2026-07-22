@@ -175,9 +175,13 @@ ml/models/*.engine
 # Artifacts — historical run archive; metadata JSON IS committed
 artifacts/checkpoints/
 artifacts/exported_models/
+artifacts/pretrained/
 artifacts/experiment_results/*/*
 !artifacts/experiment_results/*/metadata.json
 !artifacts/**/.gitkeep
+
+# Pretrained weights auto-downloaded by ultralytics (e.g. yolo11n.pt) if left at repo root
+/*.pt
 
 # Outputs & logs
 outputs/

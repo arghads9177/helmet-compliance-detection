@@ -38,23 +38,35 @@ review before any commercial/production redistribution.
 ## 3. Data Pipeline Design
 
 - **Format:** YOLO (`images/`, `labels/`, `dataset.yaml` with `nc: 2`), mapped
-  `data/raw/` (immutable: Kaggle download + raw mobile video) → `data/interim/` (auto-labels,
-  extracted frames, reviewed-but-unmerged labels) → `data/processed/` (final assembled
-  train/val/test split, the only thing training reads).
+  `data/raw/` (immutable: collected still images + raw mobile video) → `data/interim/`
+  (auto-labels, extracted frames, reviewed-but-unmerged labels, quarantined rejects) →
+  `data/processed/` (final assembled train/val/test split, the only thing training reads).
+- **Intake validation:** `scripts/validation/validate_raw_images.py` runs on `data/raw/`
+  *before* any labelling — full-decode corruption check, plus exact (SHA-256) and perceptual
+  duplicate detection. Duplicates are removed at intake rather than at split time, because a
+  duplicate that survives into two splits leaks the test set into training and silently
+  inflates every metric downstream.
 - **Ingestion & preprocessing:** `scripts/preprocessing/extract_frames.py` (video → frames,
   every 5th frame high-movement / every 10th low-movement, spec §6.3).
 - **Annotation workflow:** two paths converge on the same policy (spec §6.4 — full-person box,
-  helmet-in-hand → `no_helmet`, facing-away-with-helmet → `helmet`, truncation rule):
-  - Phase 1 (Kaggle): `ml/preprocessing/relabel_person_boxes.py` (library) +
-    `scripts/annotation/relabel_cli.py` (CLI) auto-generate labels from the source
-    `safety_helmet`/`reflective_jacket` boxes and a COCO person detector, then human-reviewed
-    in CVAT.
-  - Phase 2 (mobile): hand-annotated in CVAT with video interpolation (label every ~10th
-    frame, interpolate, review).
-- **Split strategy:** Phase 1 keeps the Kaggle dataset's original train/val/test boundaries;
-  Phase 2 splits **by source video** (`scripts/dataset_split/split_by_video.py`) — no frame
-  from one clip may appear in more than one split, to prevent near-duplicate leakage. Split
-  file lists committed to `data/metadata/splits/`.
+  helmet-in-hand → `no_helmet`, facing-away-with-helmet → `helmet`, truncation rule), both
+  reviewed in **Label Studio** (substituted for CVAT; same role):
+  - Phase 1 (public still images): `scripts/annotation/auto_label_persons.py` pre-annotates
+    person boxes with a COCO detector. Classes come from
+    `ml/preprocessing/relabel_person_boxes.py`'s helmet-zone geometry when the source ships
+    head/equipment boxes (VOC `.xml` or YOLO `.txt`), and otherwise default to `no_helmet` for
+    the reviewer to set — the fail-loud direction, since an unfixed box then shows as a false
+    alarm rather than a missed violation.
+  - Phase 2 (mobile): hand-annotated with video interpolation (label every ~10th frame,
+    interpolate, review).
+- **Split strategy:** by source type, never a plain random split over frames —
+  - still images (`scripts/dataset_split/split_dataset.py`): seeded 80/10/10 **stratified by
+    each image's class composition** (`helmet_only` / `no_helmet_only` / `mixed` /
+    `background`), so a small val/test split cannot end up starved of `no_helmet` examples;
+  - video frames (`scripts/dataset_split/split_by_video.py`): **by source clip** — no frame
+    from one clip may appear in more than one split, to prevent near-duplicate leakage.
+
+  Split file lists committed to `data/metadata/splits/`.
   Background negatives (5–10% of total, spec §6.5): hard negatives preferred (unattended
   helmets, hi-vis on hooks, mannequins, posters, deployment-scene machinery), empty
   `.txt` label files, no third class added.
@@ -63,9 +75,11 @@ review before any commercial/production redistribution.
   — mild only (handheld mobile camera at eye level, not top-down CCTV, so extreme geometric
   distortion doesn't match the deployment distribution).
 - **Dataset versioning:** datasets are gitignored; versioned externally as dated Drive
-  archives — `helmet-dataset-v1` (Phase-1-only, feeds training Round 1) and
-  `helmet-dataset-v2` (combined, feeds training Round 2). Version string recorded in
-  `data/metadata/dataset_info.json` and cited in each model's
+  archives. `helmet-dataset-v1` (the Kaggle-derived build) was **rejected and deleted**, and
+  its version string is retired rather than reused, so no model can cite an ambiguous
+  dataset. Current: `helmet-dataset-v2` (reviewed public still images, feeds training
+  Round 1); the mobile-recording merge becomes `v3` and feeds Round 2. Version string
+  recorded in `data/metadata/dataset_info.json` and cited in each model's
   `artifacts/experiment_results/<version>/metadata.json`.
 
 ## 4. Training Design
@@ -125,7 +139,7 @@ produced each model, and `args.yaml` is what `metadata.json` cites for hyperpara
 
 | Module | Responsibility | Key public functions/classes |
 |---|---|---|
-| `ml/preprocessing/` | Relabeling pipeline: COCO person detection + helmet-zone heuristic against source Kaggle labels, reusable for other public sources (spec §6.2) | `relabel_person_boxes(image, source_labels, conf_threshold, helmet_zone_fraction) -> yolo_labels` |
+| `ml/preprocessing/` | Relabeling pipeline: COCO person detection + helmet-zone heuristic against a source dataset's head/equipment boxes (VOC or YOLO), reusable across public sources (spec §6.2) | `relabel_image(detections, source_labels, conf_threshold, helmet_zone_fraction) -> yolo_labels`; `parse_voc_annotation_file(path, keep_names)` |
 | `ml/training/` | **Not used for the actual training run** (see §4 deviation) — reserved for any future promotion of notebook-proven logic if this POC extends past demo scope | — |
 | `ml/inference/` | Load `ml/models/best.pt`; run inference on image/video/webcam/MJPEG-stream inputs | `Predictor.predict(frame) -> list[Detection]`, `run_on_image/video/webcam/stream(...)` |
 | `ml/evaluation/` | Error-analysis support for `notebooks/04_error_analysis.ipynb` (test-set metrics themselves come from the training notebook, §5) | helpers for failure-case categorization |
@@ -211,7 +225,7 @@ Out of scope for production-style monitoring (spec §3/§18 exclude it), but wit
 
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
-| `no_helmet` class scarcity in Kaggle source (biased toward compliant workers) | High | Medium — poor recall on the class that matters most | Class-balance audit (spec §6.2) + SHWD supplement if needed, target ≥65/35 balance |
+| `no_helmet` class scarcity in the public source (biased toward compliant workers) | High | Medium — poor recall on the class that matters most | Class-balance audit after review (spec §6.2) + supplement if needed, target ≥65/35 balance |
 | Phase-2 mobile recordings too small/homogeneous to shift domain accuracy meaningfully | Medium | Medium — Round 2 model doesn't clear the live-camera accuracy bar | Explicit hard-case coverage in the recording plan (helmet-in-hand, facing away, occlusion, varied distance/angle/lighting); Phase 3 error analysis targets these categories directly |
 | Colab session disconnect loses an in-progress training run | Medium | Medium — wasted GPU time, re-run needed | `patience` early stopping; save `best.pt`+`args.yaml`+`results.csv` to Drive immediately after training completes, not only at notebook end |
 | Presence-based duplicate suppression (no tracking) undercounts simultaneous violators as one event | Certain (by design) | Low for a POC | Documented and accepted trade-off (Implementation Plan Spec Gap #3) — tracking is explicitly out of scope; acceptable since FR-4 is worded at frame level, not per-person |

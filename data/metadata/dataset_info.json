@@ -1,1 +1,87 @@
-{}
+{
+  "dataset_version": "helmet-dataset-v2",
+  "status": "pre-review",
+  "description": "Hand-picked subset of a public GitHub helmet dataset (SHWD or a derivative), validated and deduplicated, with person-box pre-annotations awaiting a Label Studio human-review pass. Not yet split or trainable -- see next_steps.",
+  "updated": "2026-07-22",
+  "classes": {
+    "0": "helmet",
+    "1": "no_helmet"
+  },
+  "sources": [
+    {
+      "name": "Public GitHub helmet dataset (SHWD-style: filename families 000000.jpg, part2_*, PartA_*, PartB_*)",
+      "url": "https://github.com/njvisionpower/Safety-Helmet-Wearing-Dataset",
+      "local_path": "data/raw/images/",
+      "images_stored": 654,
+      "images_usable": 646,
+      "selection": "hand-picked by the user; no programmatic subset script involved",
+      "annotations_included": false,
+      "annotations_note": "Images only -- the source's Pascal-VOC head-level annotations (hat / person) were not stored, so classes come from human review, not from the source."
+    }
+  ],
+  "superseded_versions": [
+    {
+      "dataset_version": "helmet-dataset-v1",
+      "source": "Safety Helmet and Reflective Jacket (Kaggle, niravnaik)",
+      "url": "https://www.kaggle.com/datasets/niravnaik/safety-helmet-and-reflective-jacket",
+      "removed": "2026-07-22",
+      "reason": "User reviewed the auto-generated labels and rejected the dataset for training. All Kaggle-derived data, splits, and scripts deleted from the repo; the version string is retired rather than reused so no model can cite it ambiguously."
+    }
+  ],
+  "raw_validation": {
+    "script": "scripts/validation/validate_raw_images.py",
+    "report": "data/metadata/raw_image_validation.json",
+    "images_scanned": 654,
+    "corrupted": 0,
+    "duplicate_groups": 7,
+    "duplicates_removed": 8,
+    "duplicate_kinds": "2 exact (sha256) + 5 near (perceptual hash, threshold 0)",
+    "removal_action": "quarantined to data/interim/rejected/duplicates/",
+    "verified_by_eye": "each near-duplicate pair inspected before removal -- all were the same photograph at a different resolution/crop"
+  },
+  "pre_annotation": {
+    "script": "scripts/annotation/auto_label_persons.py",
+    "report": "data/metadata/auto_label_report.json",
+    "output": "data/interim/auto_labels/",
+    "person_detector": "yolo11n.pt (COCO, artifacts/pretrained/), conf_threshold=0.4",
+    "ultralytics_version": "8.4.102",
+    "git_commit": "2ca6fc34fc492fb743ea133d5a6677c55094391b",
+    "helmet_signal_source": "none -- no source annotations available",
+    "default_class": "no_helmet",
+    "images": 646,
+    "person_boxes": 2508,
+    "images_with_no_detections": 13
+  },
+  "review": {
+    "tool": "Label Studio",
+    "workflow": "docs/workflow/label_studio_review.md",
+    "tasks_file": "data/interim/label_studio/review_tasks.json",
+    "completed": false
+  },
+  "split_policy": "Stratified by per-image class composition (helmet_only / no_helmet_only / mixed / background), seeded, 80/10/10 -- scripts/dataset_split/split_dataset.py. Mobile-recording frames use split_by_video.py instead, since adjacent frames of one clip are near-duplicates.",
+  "counts": {
+    "total_images": 646,
+    "helmet_boxes": null,
+    "no_helmet_boxes": null,
+    "background_images": null,
+    "note": "Box counts are unknown until review completes -- the 2,508 pre-annotation boxes are all provisionally no_helmet and carry no class information."
+  },
+  "targets_met": {
+    "total_images_1500_3000": false,
+    "class_balance_65_35": null,
+    "background_negatives_5_10_pct": null,
+    "phase2_domain_share_30_40_pct": false
+  },
+  "known_issues": [
+    "646 images is well under the 1,500-3,000 target of spec §6.7 -- a deliberate trade of size for a fully human-reviewed set, after the larger auto-labeled Kaggle build was rejected.",
+    "Pre-annotation classes carry no information: with no source annotations, every one of the 2,508 person boxes was written as no_helmet. Any box left unchanged by the reviewer is a guess, not a confirmation.",
+    "13 images produced zero person detections and are currently empty (background) labels. Some are likely detector misses rather than true negatives -- the review pass must add boxes where people are present.",
+    "Mobile-recording domain share is 0% against the 30-40% target; that round has not started."
+  ],
+  "next_steps": [
+    "Human review in Label Studio -> data/interim/reviewed_labels/ (docs/workflow/label_studio_review.md).",
+    "qc_annotations.py + class_balance_audit.py on the reviewed labels.",
+    "split_dataset.py -> data/processed/ + dataset.yaml, regenerating statistics.csv and splits/image_splits.csv.",
+    "Update this file (review.completed, real counts, targets_met) and data/README.md once the dataset is assembled."
+  ]
+}

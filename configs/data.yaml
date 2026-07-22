@@ -6,12 +6,25 @@ interim_dir: data/interim
 processed_dir: data/processed
 metadata_dir: data/metadata
 
+# Still images collected by hand (current dataset) and their labels through the
+# review loop. Video frames live under interim_dir/extracted_frames/ instead.
+raw_images_dir: data/raw/images
+auto_labels_dir: data/interim/auto_labels
+reviewed_labels_dir: data/interim/reviewed_labels
+
 classes_file: data/metadata/class_names.txt
 
 split:
   train: 0.8
   val: 0.1
   test: 0.1
-  # Split by source (video/scene/capture session), never by random frame — see
-  # scripts/dataset_split/ and the "Guard against split leakage" note in SKILL.md.
-  strategy: by_session
+  seed: 42
+  # Two strategies, by source type — never a plain random split over video frames, since
+  # adjacent frames leak across splits (see the "Guard against split leakage" note in
+  # SKILL.md):
+  #   stratified_by_class — independent still images; balanced on each image's class
+  #                         composition. scripts/dataset_split/split_dataset.py
+  #   by_session          — extracted video frames; one clip goes entirely into one split.
+  #                         scripts/dataset_split/split_by_video.py
+  strategy: stratified_by_class
+  video_strategy: by_session
