@@ -1,8 +1,8 @@
 {
   "dataset_version": "helmet-dataset-v2",
-  "status": "pre-review",
-  "description": "Hand-picked subset of a public GitHub helmet dataset (SHWD or a derivative), validated and deduplicated, with person-box pre-annotations awaiting a Label Studio human-review pass. Not yet split or trainable -- see next_steps.",
-  "updated": "2026-07-22",
+  "status": "built",
+  "description": "Hand-picked subset of a public GitHub helmet dataset (SHWD or a derivative), validated, deduplicated, human-reviewed in Label Studio, QC'd, and split into train/val/test. Trainable -- feeds Phase 2 Round 1.",
+  "updated": "2026-07-23",
   "classes": {
     "0": "helmet",
     "1": "no_helmet"
@@ -16,7 +16,7 @@
       "images_usable": 646,
       "selection": "hand-picked by the user; no programmatic subset script involved",
       "annotations_included": false,
-      "annotations_note": "Images only -- the source's Pascal-VOC head-level annotations (hat / person) were not stored, so classes come from human review, not from the source."
+      "annotations_note": "Images only -- the source's Pascal-VOC head-level annotations (hat / person) were not stored, so classes came from human review, not from the source."
     }
   ],
   "superseded_versions": [
@@ -55,33 +55,44 @@
   "review": {
     "tool": "Label Studio",
     "workflow": "docs/workflow/label_studio_review.md",
-    "tasks_file": "data/interim/label_studio/review_tasks.json",
-    "completed": false
+    "project": "helmet-review-v2 (id 4)",
+    "export_file": "data/interim/label_studio/review_tasks.json",
+    "completed": true,
+    "completed_date": "2026-07-23",
+    "tasks_reviewed": 646,
+    "tasks_skipped_unreviewed": 0
   },
-  "split_policy": "Stratified by per-image class composition (helmet_only / no_helmet_only / mixed / background), seeded, 80/10/10 -- scripts/dataset_split/split_dataset.py. Mobile-recording frames use split_by_video.py instead, since adjacent frames of one clip are near-duplicates.",
+  "qc": {
+    "qc_annotations": "clean -- 0 invalid boxes, 0 degenerate boxes, 0 out-of-range classes, 0 duplicate annotations, 0 malformed lines (646 label files, 2451 boxes)",
+    "validate_dataset_per_split": "clean on train/val/test -- 0 corrupted, 0 zero-dimension, 0 missing/orphan labels, 0 duplicate groups"
+  },
+  "split_policy": "Stratified by per-image class composition (helmet_only / no_helmet_only / mixed / background), seeded (42), 80/10/10 -- scripts/dataset_split/split_dataset.py. Mobile-recording frames use split_by_video.py instead, since adjacent frames of one clip are near-duplicates.",
   "counts": {
     "total_images": 646,
-    "helmet_boxes": null,
-    "no_helmet_boxes": null,
-    "background_images": null,
-    "note": "Box counts are unknown until review completes -- the 2,508 pre-annotation boxes are all provisionally no_helmet and carry no class information."
+    "helmet_boxes": 1415,
+    "no_helmet_boxes": 1036,
+    "background_images": 6,
+    "majority_class_fraction": 0.577,
+    "per_split": {
+      "train": {"images": 516, "helmet_boxes": 1130, "no_helmet_boxes": 839, "background_images": 4},
+      "val": {"images": 65, "helmet_boxes": 158, "no_helmet_boxes": 80, "background_images": 1},
+      "test": {"images": 65, "helmet_boxes": 127, "no_helmet_boxes": 117, "background_images": 1}
+    }
   },
   "targets_met": {
     "total_images_1500_3000": false,
-    "class_balance_65_35": null,
-    "background_negatives_5_10_pct": null,
+    "class_balance_65_35": true,
+    "background_negatives_5_10_pct": false,
     "phase2_domain_share_30_40_pct": false
   },
   "known_issues": [
     "646 images is well under the 1,500-3,000 target of spec §6.7 -- a deliberate trade of size for a fully human-reviewed set, after the larger auto-labeled Kaggle build was rejected.",
-    "Pre-annotation classes carry no information: with no source annotations, every one of the 2,508 person boxes was written as no_helmet. Any box left unchanged by the reviewer is a guess, not a confirmation.",
-    "13 images produced zero person detections and are currently empty (background) labels. Some are likely detector misses rather than true negatives -- the review pass must add boxes where people are present.",
-    "Mobile-recording domain share is 0% against the 30-40% target; that round has not started."
+    "Background-negative rate is 0.9% (6/646), far under the 5-10% target -- the source is almost entirely people-present images; no curated hard negatives (unattended helmets, hi-vis on hooks) were available to add.",
+    "Mobile-recording domain share is 0% against the 30-40% target; that round has not started.",
+    "Class balance (57.7% helmet / 42.3% no_helmet) comfortably meets the >=65/35 target, better than the rejected v1 Kaggle build's 67.1/32.9."
   ],
   "next_steps": [
-    "Human review in Label Studio -> data/interim/reviewed_labels/ (docs/workflow/label_studio_review.md).",
-    "qc_annotations.py + class_balance_audit.py on the reviewed labels.",
-    "split_dataset.py -> data/processed/ + dataset.yaml, regenerating statistics.csv and splits/image_splits.csv.",
-    "Update this file (review.completed, real counts, targets_met) and data/README.md once the dataset is assembled."
+    "Phase 2 Round 1: fine-tune yolo11n.pt on this dataset (pipeline validation + first usable model), per docs/implementation-plan.md.",
+    "Mobile-recording round (Phase 1, Round 2 in dataset_plan.md) still needed to reach the 30-40% domain-share target and the 1,500-3,000 image target before a final demo model."
   ]
 }

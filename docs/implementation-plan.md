@@ -2,8 +2,8 @@
 
 **Source spec:** `docs/helmet-compliance-poc-spec.md` (v1.1)
 **Workflow followed:** cv-project-engineering skill, Level-1 POC/MVP lifecycle (Phase 0 → 8)
-**Overall status:** 🟡 In Progress (Phase 0 complete, Phase 1 restarted on a new dataset) — see [Project Status](#project-status) below.
-**Status last updated:** 2026-07-22
+**Overall status:** 🟢 Phase 0 & 1 complete, ready for Phase 2 — see [Project Status](#project-status) below.
+**Status last updated:** 2026-07-23
 
 This plan translates the functional spec into the mandatory phase-gated POC workflow.
 Each phase below lists: scope pulled from the spec, concrete tasks, artifacts produced,
@@ -24,8 +24,8 @@ working session** — and always when a phase's gate is satisfied.
 | Phase | Focus | Status | Started | Completed | Blockers / Notes |
 |---|---|---|---|---|---|
 | **0** | Problem definition — PRD, TDD, scaffold | 🟢 Complete | 2026-07-20 | 2026-07-20 | PRD + TDD written, repo scaffolded and merged with pre-existing files, `uv sync && uv run pytest` passes (2/2). exFAT drive requires `UV_PROJECT_ENVIRONMENT` outside the mount — see README |
-| **1** | Data engineering — dataset built, QC'd, split | 🟡 In Progress | 2026-07-20 | — | **Restarted 2026-07-22 on a new source** (GitHub/SHWD subset, 646 images) after the user rejected the Kaggle auto-labeled build; Kaggle data and its scripts deleted. Raw set validated + deduplicated, pre-annotations generated. Blocked on the user's Label Studio review before QC + split can run |
-| **2** | Training — Colab T4 notebook, Rounds 1 & 2 | 🔴 Not Started | — | — | Blocked on Phase 1 gate |
+| **1** | Data engineering — dataset built, QC'd, split | 🟢 Complete | 2026-07-20 | 2026-07-23 | Restarted 2026-07-22 on a new source (GitHub/SHWD subset, 646 images) after the user rejected the Kaggle auto-labeled build. `helmet-dataset-v2`: validated, deduplicated, human-reviewed in Label Studio (646/646), QC clean, split 516/65/65. Class balance 57.7/42.3 (target met); background negatives 0.9% and Phase-2 domain share 0% remain below target — carried into Phase 2 as known gaps, not blockers |
+| **2** | Training — Colab T4 notebook, Rounds 1 & 2 | 🔴 Not Started | — | — | Ready to start — Phase 1 gate satisfied |
 | **3** | Evaluation — test metrics vs Phase 0 targets | 🔴 Not Started | — | — | Blocked on Phase 2 gate |
 | **4** | Inference pipeline — 4 input modes + state machine | 🔴 Not Started | — | — | Blocked on Phase 3 gate |
 | **5** | REST API — FR-10 endpoints + `/api/stream` | 🔴 Not Started | — | — | Blocked on Phase 4 gate |
@@ -65,6 +65,7 @@ narrative record: what moved, what broke, what was decided.
 | 2026-07-20 | **Phase 0 complete.** PRD (`docs/requirements/PRD.md`) and TDD (`docs/architecture/TDD.md`) written with numeric success criteria and full design decisions (model choice, data pipeline, training deviation, API/`/api/stream` addition, module layout, risks). Repo scaffolded via `scripts/init_cv_project.py` and merged non-destructively with the pre-existing `docs/`, `README.md`, `.gitignore` — no existing files overwritten. `.gitignore` extended with CV-specific rules (data/models/artifacts/outputs, .env). `uv sync && uv run pytest` passes (2/2), with `.venv` relocated outside the repo's exFAT mount (documented in README). Ready to start Phase 1. |
 | 2026-07-20 | **Phase 1 partially complete — automatable portion built and run end-to-end.** Added `ultralytics`, `opencv-python-headless`, `pillow`, `imagehash` via `uv add`; requirements.txt re-exported. Built `ml/preprocessing/relabel_person_boxes.py` (person-box/helmet-zone geometry, reusable per spec §6.2) with 20 passing unit tests (`ml/tests/test_relabel_person_boxes.py`), plus `scripts/annotation/relabel_cli.py`, `scripts/data_collection/select_kaggle_subset.py`, `scripts/validation/{validate_dataset,qc_annotations,class_balance_audit,check_dataset_scan}.py`, `scripts/dataset_split/{assemble_kaggle_dataset,split_by_video}.py`, `scripts/preprocessing/extract_frames.py`. Ran the full pipeline against the pre-existing `data/raw/kaggle_helmet/` (Kaggle "Safety Helmet and Reflective Jacket"): selected a proportional 1,200-image subset (seed 42), relabeled with `yolo11n.pt` person detection (conf ≥ 0.4) against source helmet boxes, assembled into `data/processed/images\|labels/{train,val,test}/` preserving Kaggle's original split boundaries, tagged `helmet-dataset-v1` in `data/metadata/dataset_info.json`. Found and fixed a real bug during QC (person boxes slightly exceeding image bounds near edges — added `clip_box`, covered by new tests). **Gate not satisfied — two items are genuinely out of this session's reach and are called out explicitly rather than faked:** (1) the CVAT human-review pass over the auto-generated labels was not performed (interactive tool, needs a human); (2) Phase 2 mobile-camera recordings were not made (needs a physical camera session) — so domain share is 0% against the 30-40% target. Measured against the Phase 1 gate: class balance 67.1/32.9 (target ≥65/35 — misses by ~2pp), background-negative rate 34.4% (target 5-10%, likely person-detector misses on close-cropped source images — flagged as a data-quality issue, not a curation choice), one cross-split duplicate image inherited from the Kaggle source itself (documented, not fixed, since spec §6.6 forbids reshuffling Kaggle's original splits). Full detail in `data/README.md` and `data/metadata/dataset_info.json` → `known_issues`. This dataset is enough to run a Phase 2 **Round 1** pipeline-validation training pass (per spec §6.2's "mediocre accuracy is acceptable" expectation) but not the final Round 2 demo model. `uv run pytest` passes (22/22: 20 new + 2 prior stubs). |
 | 2026-07-22 | **Phase 1 restarted on a new source dataset (user decision).** After reviewing the Kaggle-derived auto-labels, the user rejected that dataset and supplied ~650 hand-picked images from a public GitHub helmet dataset (SHWD or a derivative — filename families `000000.jpg` / `part2_*` / `PartA_*` / `PartB_*`) in `data/raw/images/`. **Removed:** `data/raw/kaggle_helmet/` (303 MB), the whole assembled `data/processed/` tree, the Kaggle Label Studio task files, `data/metadata/splits/kaggle_splits.csv`, and the three Kaggle-only entry points (`select_kaggle_subset.py`, `assemble_kaggle_dataset.py`, `relabel_cli.py`). **Added:** `scripts/validation/validate_raw_images.py` (corrupt-file + exact/perceptual duplicate detection with quarantine-or-delete removal), `scripts/annotation/auto_label_persons.py` (person-detection pre-annotation, with an optional VOC/YOLO source-annotation path reusing the existing helmet-zone geometry), `scripts/dataset_split/split_dataset.py` (class-composition-stratified image split + assembly + statistics), `parse_voc_annotation_file` in `ml/preprocessing/relabel_person_boxes.py`, and tests for all three (`tests/integration/test_validate_raw_images.py`, `tests/integration/test_split_dataset.py`, 4 new VOC cases in `ml/tests/`). **Ran:** validation over the 654 stored images → 0 corrupt, 7 duplicate groups (2 exact + 5 near-duplicate, each visually confirmed as the same photo rescaled) → 8 files quarantined to `data/interim/rejected/`, **646 usable**; then pre-annotation over all 646 → `data/interim/auto_labels/` + one Label Studio task file. Because the new source ships **no annotations** with the images, classes are the reviewer's call — every box is pre-set to `no_helmet` and every image is listed in `auto_label_report.json` as lacking a helmet signal. Next: the user's Label Studio review, then `qc_annotations` + `class_balance_audit` + `split_dataset.py` to build `helmet-dataset-v2`. `uv run pytest` passes (52/52). |
+| 2026-07-23 | **Phase 1 complete — `helmet-dataset-v2` built and gate satisfied.** The user reviewed all 646 images in Label Studio (project `helmet-review-v2`, id 4) and exported the annotated tasks. Converted via `label_studio_to_yolo.py --require-all-reviewed`: **646/646 tasks reviewed, 0 skipped**. Post-review QC: `qc_annotations.py` clean (0 invalid/degenerate/out-of-range/duplicate/malformed across 646 files, 2,451 boxes); `class_balance_audit.py` → helmet 1,415 / no_helmet 1,036 = **57.7%/42.3%, meets the ≥65/35 target** (better balanced than the rejected v1 Kaggle build). Split via `split_dataset.py` (seed 42, stratified by class composition) → **516/65/65** images, all four strata represented in every split; `validate_dataset.py` clean on all three splits (0 corrupt, 0 missing/orphan labels, 0 duplicate groups). `data/metadata/dataset_info.json` (`status: "built"`) and `data/README.md` updated with final counts. Two spec §6.7 targets remain unmet and are carried forward, not hidden: background negatives 0.9% (6/646, far under 5-10%, since the source is almost entirely people-present) and Phase-2 mobile-recording domain share 0%. **Phase 1 gate is 🟢 satisfied** for this dataset version; Phase 2 Round 1 training can start. Separately, cleaned up two stale Label Studio projects left over from the abandoned Kaggle pipeline (pointing at deleted images) at the user's request. |
 
 ---
 
@@ -180,9 +181,8 @@ an environment quirk, not a scope change.
 
 **Spec sections used:** §6 (all), §11 conceptual structure (`training/scripts` → maps to `scripts/`).
 **Environment:** local machine, no GPU.
-**Status:** 🟡 In Progress · *updated 2026-07-22* — **restarted on a new source dataset.**
-Steps 1.1–1.4 built and run (validated + deduplicated raw set, pre-annotations generated);
-1.5 (Label Studio review) is with the user; 1.6–1.8 run once review lands.
+**Status:** 🟢 Complete · *updated 2026-07-23* — restarted 2026-07-22 on a new source
+dataset; all steps 1.1–1.8 done, gate satisfied for `helmet-dataset-v2`.
 
 > **Source change, 2026-07-22 (user decision).** The Kaggle "Safety Helmet and Reflective
 > Jacket" bootstrap was **abandoned after reviewing its auto-generated labels** and has been
@@ -268,32 +268,34 @@ starts from, written to `data/interim/auto_labels/`:
 turns step 2 into the geometric path, so the reviewer confirms classes instead of setting
 them. The code path exists and is tested either way.
 
-### 1.5 Human Review Pass — Label Studio ⏳ *with the user*
+### 1.5 Human Review Pass — Label Studio ✅ *done 2026-07-23*
 Replaces CVAT (spec/TDD name it; Label Studio is functionally equivalent here and is what is
 installed). Full click-path in `docs/workflow/label_studio_review.md`:
 - `scripts/annotation/yolo_to_label_studio.py` → `data/interim/label_studio/review_tasks.json`
   with the auto-labels attached as **predictions**, images served in place from
-  `data/raw/` via local-file serving. One project over the whole 646-image set — the split
-  happens *after* review (1.7), so there is nothing per-split to keep aligned.
-- Reviewer fixes boxes and sets classes per the §6.4 annotation policy: helmet-in-hand →
+  `data/raw/` via local-file serving. One project (`helmet-review-v2`, id 4) over the whole
+  646-image set — the split happens *after* review (1.7), so there was nothing per-split to
+  keep aligned.
+- Reviewer fixed boxes and set classes per the §6.4 annotation policy: helmet-in-hand →
   `no_helmet`; facing away with helmet visible → `helmet`; truncated person annotated only if
-  head + torso visible. Add person boxes the detector missed; delete spurious ones; leave an
-  image with genuinely no people as an empty (background) annotation.
-- Export JSON → `scripts/annotation/label_studio_to_yolo.py` →
-  `data/interim/reviewed_labels/`. Use `--require-all-reviewed` for the final pass so a
-  missed task fails loudly instead of leaving a stale auto-label in the training set.
+  head + torso visible. Missed person boxes added; spurious ones deleted; images with
+  genuinely no people submitted as empty (background) annotations.
+- Exported JSON → `scripts/annotation/label_studio_to_yolo.py --require-all-reviewed` →
+  `data/interim/reviewed_labels/`. **646/646 tasks reviewed, 0 skipped** — the flag's
+  fail-loud check passed clean, so nothing stale reached the training set.
 
-### 1.6 Post-Review QC
+### 1.6 Post-Review QC ✅ *done 2026-07-23*
 - `scripts/validation/qc_annotations.py --labels data/interim/reviewed_labels --num-classes 2`
-  — degenerate/out-of-bounds boxes, out-of-range class ids, duplicate annotations, malformed lines.
-- `scripts/validation/class_balance_audit.py --labels data/interim/reviewed_labels` — `helmet`
-  vs `no_helmet` box counts against the ≥65/35 target. This is the number that decides whether
-  the set needs supplementing before training; the source skews heavily toward helmet-wearing
-  workers, so expect `no_helmet` to be the scarce class.
-- `scripts/validation/validate_dataset.py --images … --labels …` — missing/orphan label pairs
-  across the reviewed set (the raw-image checks of 1.3 already ran on the images themselves).
+  — **clean**: 0 invalid boxes, 0 degenerate boxes, 0 out-of-range classes, 0 duplicate
+  annotations, 0 malformed lines (646 files, 2,451 boxes).
+- `scripts/validation/class_balance_audit.py --labels data/interim/reviewed_labels` — **helmet
+  1,415 / no_helmet 1,036 → 57.7%/42.3%, within the ≥65/35 target** (comfortably better than
+  the rejected v1 Kaggle build's 67.1/32.9). No SHWD supplementing needed.
+- `scripts/validation/validate_dataset.py --images … --labels …`, run per split after 1.7 —
+  clean on train/val/test: 0 corrupted, 0 zero-dimension, 0 missing/orphan labels, 0 duplicate
+  groups.
 
-### 1.7 Dataset Split ✅ *tooling ready — run after review*
+### 1.7 Dataset Split ✅ *done 2026-07-23*
 `scripts/dataset_split/split_dataset.py` — for still images, where each image is an
 independent scene:
 ```bash
@@ -315,18 +317,30 @@ uv run python -m scripts.dataset_split.split_dataset \
 - **Video frames must not go through this script** — adjacent frames of one clip are
   near-duplicates and would leak across splits. `scripts/dataset_split/split_by_video.py`
   stays for the mobile recordings (§6.6), splitting by source clip.
-- After assembly, `scripts/validation/check_dataset_scan.py` verifies Ultralytics' dataset-scan
-  line (`… images, N backgrounds, 0 corrupt`) matches the expected background count.
+- `scripts/validation/check_dataset_scan.py` applies at Phase 2 training time (it parses
+  Ultralytics' own scan log), not here — nothing to run yet.
 
-### 1.8 Provenance & Versioning (§6.9)
+**Result:**
+
+| split | images | helmet | no_helmet | background |
+|---|---|---|---|---|
+| train | 516 | 1,130 | 839 | 4 |
+| val | 65 | 158 | 80 | 1 |
+| test | 65 | 127 | 117 | 1 |
+| **total** | **646** | **1,415** | **1,036** | **6** |
+
+All four strata (`helmet_only`, `no_helmet_only`, `mixed`, `background`) are represented in
+every split.
+
+### 1.8 Provenance & Versioning (§6.9) ✅ *done 2026-07-23*
 - `data/README.md` records: source dataset + URL, how the 654-image subset was selected, what
-  1.3 removed, the pre-annotation settings and git commit, the annotation policy version, and
-  the review tool/version.
+  1.3 removed, the pre-annotation settings and git commit, the annotation policy version, the
+  review tool/version, and the finished review + QC + split results.
 - The assembled set is tagged **`helmet-dataset-v2`** in `data/metadata/dataset_info.json`
-  (v1 was the deleted Kaggle build — reusing the string would make two different datasets
-  indistinguishable in a model's `metadata.json`). Datasets are gitignored, so archive the
-  zipped `data/processed/` alongside its Drive upload; `data/metadata/` is committed and is
-  the in-repo record.
+  (`status: "built"`) (v1 was the deleted Kaggle build — reusing the string would make two
+  different datasets indistinguishable in a model's `metadata.json`). Datasets are gitignored,
+  so archive the zipped `data/processed/` alongside its Drive upload; `data/metadata/` is
+  committed and is the in-repo record.
 
 ### Later round — Mobile Camera Recordings (§6.3, unchanged, not started)
 Still the path to domain-matched data for the final demo model: 10–15 clips with the
@@ -341,28 +355,29 @@ physical recording session.
 - [x] YOLO-format pre-annotations generated for every usable image
       (`data/interim/auto_labels/`), with the no-helmet-signal list recorded for the reviewer.
 - [x] Split and validation tooling has tests passing (`uv run pytest`).
-- [ ] **Human review complete in Label Studio** and exported to
-      `data/interim/reviewed_labels/` (1.5) — *user step, in progress*.
-- [ ] `qc_annotations.py` clean and `class_balance_audit.py` within ≥65/35 on the reviewed
-      labels (1.6).
-- [ ] `data/processed/{images,labels}/{train,val,test}/` + `dataset.yaml` assembled by
-      `split_dataset.py`, with `statistics.csv` and `splits/image_splits.csv` regenerated (1.7).
-- [ ] `data/metadata/dataset_info.json` + `data/README.md` updated to describe
+- [x] **Human review complete in Label Studio** and exported to
+      `data/interim/reviewed_labels/` (1.5) — 646/646 tasks reviewed, 0 skipped.
+- [x] `qc_annotations.py` clean and `class_balance_audit.py` within ≥65/35 on the reviewed
+      labels (1.6) — 57.7/42.3.
+- [x] `data/processed/{images,labels}/{train,val,test}/` + `dataset.yaml` assembled by
+      `split_dataset.py`, with `statistics.csv` and `splits/image_splits.csv` regenerated (1.7)
+      — 516/65/65, `validate_dataset.py` clean on all three.
+- [x] `data/metadata/dataset_info.json` + `data/README.md` updated to describe
       `helmet-dataset-v2` as built, not as planned (1.8).
 
-**Targets that this dataset knowingly does not meet** (record them, don't quietly drop them —
-they are the honest input to Phase 3's expectations):
+**Phase 1 gate: 🟢 satisfied** for `helmet-dataset-v2` against the targets it set out to
+meet. Two spec §6.7 targets remain knowingly unmet — recorded, not quietly dropped:
 
 | §6.7 target | Status with the 646-image set |
 |---|---|
-| 1,500–3,000 images | **646** — under target by more than half. Accepted for this round as a deliberately small, hand-curated, human-reviewed set; the alternative (a larger auto-labeled set) is what was just abandoned. |
-| Class balance ≥65/35 | Unknown until review completes — measure with `class_balance_audit.py` (1.6). |
-| Background negatives 5–10% | Determined by review: images the reviewer leaves empty. Measure at 1.7 from `statistics.csv`. |
+| 1,500–3,000 images | **646** — under target by more than half. Accepted as a deliberately small, hand-curated, human-reviewed set; the alternative (a larger auto-labeled set) is what was just abandoned. |
+| Class balance ≥65/35 | ✅ **57.7% / 42.3%** — met, and better balanced than the rejected v1 build. |
+| Background negatives 5–10% | ✅ measured, but **0.9% (6/646)** — far under target. The source is almost entirely people-present images; no curated hard negatives were available to add. |
 | Phase-2 domain share 30–40% | **0%** — mobile recordings not started. |
 
 Phase 2 training on this set is therefore expected to behave like a spec §6.2 Round-1 run
 (pipeline validation + a usable first model), with the mobile-recording round still the route
-to the final demo model.
+to the final demo model and to the two unmet targets above.
 
 ---
 

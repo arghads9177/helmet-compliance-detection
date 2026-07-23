@@ -30,7 +30,23 @@ label-studio start
 ```
 
 Opens `http://localhost:8080`. Create an account on first run (local only, no data leaves
-the machine).
+the machine). Log in as `email2argha@gmail.com` — that account already owns the project
+below.
+
+If the server has stopped and needs restarting, use `--enable-legacy-api-token` so the
+same DRF-token API calls used to set up this project keep working (the organization's
+legacy-token flag was flipped on directly in `label_studio.sqlite3` for this):
+
+```bash
+setsid nohup label-studio start --enable-legacy-api-token > /tmp/label_studio.log 2>&1 &
+disown
+```
+
+**Already done for the current pass (2026-07-22):** the server is running, and project
+`helmet-review-v2` (id 4) was set up via the API — labeling config applied, storage
+permission row added, all 646 tasks imported with their pre-annotation predictions
+attached, project published. Skip straight to §3 Review. Steps 2 and the block below are
+the from-scratch procedure, kept for the next dataset round.
 
 ## 2. Create the review project
 
@@ -43,10 +59,18 @@ the machine).
    row exists covering it and the requesting user has permission on that project
    (`io_storages/localfiles/views.py`). Set:
    - **Absolute local path:**
-     `/media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection/data/raw`
-     (same value as `LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT` above)
-   - **Add Storage**, then **Sync** (registers the permission row; harmless no-op for task
-     count, since tasks come from the JSON import below).
+     `/media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection/data/raw/images`
+     — a **subdirectory** of `LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT`, not the same path:
+     Label Studio rejects a storage path that exactly equals the document root
+     ("cannot be the same ... by security reasons").
+   - **Add Storage**, then **Sync**. This registers the permission row needed for image
+     serving — but if "Treat every bucket object as a source file" (`use_blob_urls`) is
+     left off, Sync tries to parse every file in the folder as a JSON task list and fails
+     (`.gitkeep` isn't JSON). Either turn that toggle on before syncing, or ignore the
+     failed sync status — the permission row is created either way and is all this step is
+     for. **If it does succeed with `use_blob_urls` on, it will auto-create one blank task
+     per image with no predictions — delete all of them before importing the real task
+     file in step 4**, or they'll sit alongside the real tasks with nothing pre-annotated.
 4. **Import** (top of the Data Manager) → upload
    `data/interim/label_studio/review_tasks.json`. Each image appears with its
    auto-generated person boxes pre-drawn as *predictions* (the "Predictions" toggle in the

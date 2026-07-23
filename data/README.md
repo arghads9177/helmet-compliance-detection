@@ -5,8 +5,9 @@ actually built and where it came from.
 
 ## Version `helmet-dataset-v2` (current) — GitHub helmet subset
 
-**Status: validated and pre-annotated, human review in progress. Not yet split, not yet
-trainable.** Machine-readable detail lives in `data/metadata/dataset_info.json`.
+**Status: built and trainable.** Validated, deduplicated, human-reviewed in Label Studio,
+QC'd clean, and split into train/val/test. Feeds Phase 2 Round 1. Machine-readable detail
+lives in `data/metadata/dataset_info.json`.
 
 ### Source
 
@@ -58,31 +59,55 @@ unchanged box after review is a guess, not a confirmation. All 646 images are li
 classifies each person box geometrically (a `hat` box centred in the upper 30% of the
 person box → `helmet`) using `ml/preprocessing/relabel_person_boxes.py`.
 
-### Human review (in progress)
+### Human review — complete (2026-07-23)
 
-Label Studio, one project over all 646 images — click-path in
-`docs/workflow/label_studio_review.md`. Annotation policy per spec §6.4: helmet in hand →
-`no_helmet`; facing away with a visible helmet → `helmet`; truncated person annotated only
-when head and torso are visible; a genuinely empty scene is submitted with no boxes as a
-background negative.
+Label Studio, project `helmet-review-v2` (id 4), one project over all 646 images —
+click-path in `docs/workflow/label_studio_review.md`. Annotation policy per spec §6.4:
+helmet in hand → `no_helmet`; facing away with a visible helmet → `helmet`; truncated
+person annotated only when head and torso are visible; a genuinely empty scene submitted
+with no boxes as a background negative.
 
-Exported back to YOLO via `scripts/annotation/label_studio_to_yolo.py` →
+**All 646 tasks reviewed, 0 skipped.** Exported to
+`data/interim/label_studio/review_tasks.json` and converted back to YOLO via
+`scripts/annotation/label_studio_to_yolo.py --require-all-reviewed` →
 `data/interim/reviewed_labels/`.
 
-### Split & assembly (after review)
+Post-review counts: **1,415 `helmet` boxes, 1,036 `no_helmet` boxes, 6 background
+images** — 57.7%/42.3% class balance, comfortably inside the ≥65/35 target (better than
+the rejected v1 build's 67.1/32.9).
+
+### QC (2026-07-23)
+
+- `scripts/validation/qc_annotations.py` — clean: 0 invalid boxes, 0 degenerate boxes,
+  0 out-of-range classes, 0 duplicate annotations, 0 malformed lines (646 files,
+  2,451 boxes).
+- `scripts/validation/validate_dataset.py`, run per split after assembly — clean on
+  train/val/test: 0 corrupted, 0 zero-dimension, 0 missing/orphan labels, 0 duplicate
+  groups.
+
+### Split & assembly (2026-07-23)
 
 `scripts/dataset_split/split_dataset.py` — 80/10/10, seed 42, stratified by each image's
 class composition (`helmet_only` / `no_helmet_only` / `mixed` / `background`) so val and
-test cannot end up starved of `no_helmet` examples. Writes
-`data/processed/{images,labels}/{train,val,test}/` + `dataset.yaml`,
+test aren't starved of `no_helmet` examples. Result:
+
+| split | images | helmet | no_helmet | background |
+|---|---|---|---|---|
+| train | 516 | 1,130 | 839 | 4 |
+| val | 65 | 158 | 80 | 1 |
+| test | 65 | 127 | 117 | 1 |
+| **total** | **646** | **1,415** | **1,036** | **6** |
+
+Written to `data/processed/{images,labels}/{train,val,test}/` + `dataset.yaml`,
 `data/metadata/splits/image_splits.csv`, and `data/metadata/statistics.csv`.
 
 ### Known gaps
 
 `data/metadata/dataset_info.json` → `known_issues` is the single source of truth. In
 short: 646 images is under the spec's 1,500–3,000 target (a deliberate trade of size for a
-fully reviewed set), pre-annotation classes carry no information, 13 images have no boxes
-and may be detector misses, and the mobile-recording domain share is still 0%.
+fully reviewed set); background negatives are 0.9% (6/646), far under the 5–10% target,
+since the source is almost entirely people-present images; and the mobile-recording
+domain share is still 0%.
 
 ## Version `helmet-dataset-v1` (Kaggle bootstrap) — removed 2026-07-22
 
