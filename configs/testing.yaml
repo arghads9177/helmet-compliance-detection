@@ -1,0 +1,18 @@
+# Phase 7 testing config. PRD §14 NFRs / spec §14, round-independent -- the same budgets
+# apply to Round 1 and Round 2, only the measured values change.
+
+performance:
+  # End-to-end per-frame latency budget, hardware-agnostic (spec §14: "< 1 second
+  # end-to-end"). This is asserted on in tests/performance/test_latency.py.
+  max_latency_ms: 1000
+  # PRD §2's 15-20 FPS (GPU) / 10-15 FPS (CPU) targets assume dedicated inference
+  # hardware. This dev machine is CPU-only and shared with everything else running on
+  # it, so FPS is *measured and reported*, not hard-asserted against those numbers --
+  # see docs/reports/performance_round1.md for the honest comparison.
+  fps_sample_images: 30
+
+stress:
+  # Simulated long-running stream: number of frames pushed through process_frame in one
+  # run, standing in for a continuous camera feed (spec §17 stability requirement).
+  long_run_frame_count: 300
+  concurrent_status_requests: 20
