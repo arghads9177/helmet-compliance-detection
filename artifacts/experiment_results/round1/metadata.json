@@ -1,0 +1,52 @@
+{
+  "model_name": "helmet-detector",
+  "version": "round1",
+  "status": "provisional",
+  "task": "object-detection",
+  "architecture": "yolo11n",
+  "base_weights": "yolo11n.pt",
+  "training_date": "2026-07-23",
+  "trained_by": "user (Colab T4)",
+  "git_commit": "a02216f4fccd15c41dbbb1177f9ccc7388f8ba60",
+  "dataset": {
+    "name": "helmet-dataset-v2",
+    "version": "helmet-dataset-v2",
+    "location": "data/processed/ (see dataset.yaml)",
+    "num_train_images": 516,
+    "num_val_images": 65,
+    "num_test_images": 65,
+    "classes": [
+      "helmet",
+      "no_helmet"
+    ]
+  },
+  "hyperparameters": {
+    "epochs": 100,
+    "batch_size": 16,
+    "img_size": 640,
+    "lr0": 0.001,
+    "seed": 42,
+    "patience": 20
+  },
+  "metrics": {
+    "eval_set": "helmet-dataset-v2/test",
+    "mAP50": 0.8929001320165864,
+    "mAP50-95": 0.6920429419484084,
+    "helmet_precision": 0.8688016018445139,
+    "helmet_recall": 0.8267716535433071,
+    "no_helmet_precision": 0.9113221617073983,
+    "no_helmet_recall": 0.7905421746530081
+  },
+  "exports": [
+    "ml/models/best.pt",
+    "ml/models/last.pt",
+    "ml/models/best.onnx"
+  ],
+  "notes": "Round 1 pipeline-validation model, trained on helmet-dataset-v2 (0% mobile-domain share). mAP50 and no_helmet precision meet PRD targets; no_helmet recall (0.7905) is fractionally under the 0.80 target -- expected for this round, not a blocker. Promoted as provisional so the inference/API/UI phases (4-6) can be built and demoed against a real model while Round 2 (mobile recordings) remains pending; re-promote with --status final once Round 2 clears all targets.",
+  "targets_met": {
+    "mAP50 (overall)": true,
+    "no_helmet precision": true,
+    "no_helmet recall": false
+  },
+  "targets_all_met": false
+}

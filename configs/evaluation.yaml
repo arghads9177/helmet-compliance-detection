@@ -1,0 +1,25 @@
+# Phase 3 evaluation config. Loaded via scripts/utilities/config.py.
+#
+# These numeric targets are PRD §2 success criteria and are round-independent -- the same
+# thresholds apply to Round 1 and Round 2. Only the measured values in each round's
+# artifacts/checkpoints/round<N>/test_metrics.json change, so re-evaluating after Round 2
+# needs no edits here, only a different --round/--checkpoint-dir on the CLI.
+
+targets:
+  map50_min: 0.75
+  no_helmet_precision_min: 0.80
+  no_helmet_recall_min: 0.80
+
+error_analysis:
+  # Prediction/ground-truth IoU below this on the best match counts as a miss.
+  iou_match_threshold: 0.5
+  # Mirrors configs/inference.yaml's conf_threshold -- error analysis should reflect
+  # what the deployed model will actually show, not every low-confidence box.
+  confidence_threshold: 0.35
+  worst_offenders_count: 12
+
+checkpoints_dir: artifacts/checkpoints
+experiment_results_dir: artifacts/experiment_results
+models_dir: ml/models
+training_outputs_dir: outputs/training
+reports_dir: docs/reports
