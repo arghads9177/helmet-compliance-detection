@@ -6,3 +6,15 @@ img_size: 640
 conf_threshold: 0.35
 iou_threshold: 0.5
 device: auto   # auto | cpu | cuda:0
+
+# Compliance state machine (FR-4/5/6, spec §13). Presence-based, not per-person (no
+# tracking in scope): one event per continuous period with >=1 no_helmet box visible.
+violation_grace_frames: 15      # consecutive clear frames required before VIOLATION_ACTIVE -> NO_VIOLATION (~1s @15FPS) — a single dropped-detection frame must not reset the state (FR-5)
+alert_cooldown_seconds: 7       # minimum spacing between successive events, spec §17 enhancement #6
+
+# Phase 4 CLI output locations (image/video/webcam/stream modes), matching the scaffolded
+# outputs/inference/ layout.
+output:
+  images_dir: outputs/inference/images
+  videos_dir: outputs/inference/videos
+  rtsp_dir: outputs/inference/rtsp
