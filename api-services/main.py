@@ -18,6 +18,7 @@ for path in (str(REPO_ROOT), str(API_SERVICES_DIR)):
         sys.path.insert(0, path)
 
 from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from app.routes import events, health, status, stream  # noqa: E402
 from app.services.event_store import EventStore  # noqa: E402
@@ -74,6 +75,12 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Helmet Compliance Detection API", lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=load_config("api")["cors_allowed_origins"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 app.include_router(status.router)
 app.include_router(events.router)
 app.include_router(health.router)

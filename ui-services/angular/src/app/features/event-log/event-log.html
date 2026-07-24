@@ -1,0 +1,108 @@
+<div class="space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="text-lg font-semibold text-slate-900">Event Log</h2>
+    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
+      <span class="h-1.5 w-1.5 rounded-full bg-ok-500"></span>
+      Auto-refreshing
+    </span>
+  </div>
+
+  @if (events().length === 0) {
+    <div
+      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-slate-400"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-8 w-8">
+        <path
+          d="M9 12h6m-6 4h4m6-13H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+      </svg>
+      <p class="text-sm font-medium">No violations recorded yet</p>
+    </div>
+  } @else {
+    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-5 py-3">Time</th>
+            <th class="px-5 py-3">Event</th>
+            <th class="px-5 py-3">Detection</th>
+            <th class="px-5 py-3 text-right">Snapshot</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @for (event of events(); track event.eventId) {
+            <tr class="transition-colors hover:bg-slate-50">
+              <td class="px-5 py-3 text-slate-600 tabular-nums">
+                {{ event.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }}
+              </td>
+              <td class="px-5 py-3">
+                <span
+                  class="inline-flex items-center rounded-full bg-danger-50 px-2.5 py-0.5 text-xs font-medium text-danger-700"
+                  >{{ event.eventType }}</span
+                >
+              </td>
+              <td class="px-5 py-3 text-slate-500">{{ event.detection.length }} detection(s)</td>
+              <td class="px-5 py-3 text-right">
+                @if (event.snapshot) {
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
+                    (click)="viewSnapshot(event.eventId)"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5">
+                      <path
+                        d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
+                        stroke="currentColor"
+                        stroke-width="1.75"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75" />
+                    </svg>
+                    View
+                  </button>
+                } @else {
+                  <span class="text-slate-300">—</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+@if (selectedEventId(); as eventId) {
+  <div
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
+    (click)="closeSnapshot()"
+  >
+    <div class="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl" (click)="$event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+        <span class="text-sm font-semibold text-slate-900">Snapshot — {{ eventId }}</span>
+        <button
+          type="button"
+          class="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+          (click)="closeSnapshot()"
+          aria-label="Close"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-4.5 w-4.5">
+            <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+      <div class="flex justify-center bg-slate-950 p-4">
+        <img
+          [src]="snapshotUrl(eventId)"
+          alt="Evidence snapshot for {{ eventId }}"
+          class="max-h-[70vh] max-w-full rounded-lg"
+        />
+      </div>
+    </div>
+  </div>
+}

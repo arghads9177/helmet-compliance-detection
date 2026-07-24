@@ -1,0 +1,64 @@
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+
+import { environment } from '../../../environments/environment';
+import { ApiService } from './api.service';
+
+describe('ApiService', () => {
+  let service: ApiService;
+  let httpMock: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(ApiService);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('fetches system status', () => {
+    service.getStatus().subscribe((status) => {
+      expect(status.person_count).toBe(2);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/status`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      camera_connected: true,
+      fps: 15,
+      compliance_state: 'NO_VIOLATION',
+      person_count: 2,
+      helmet_count: 2,
+      no_helmet_count: 0,
+      total_violations: 0,
+      last_violation_time: null,
+      model_version: 'round1',
+    });
+  });
+
+  it('fetches a page of events with limit/offset params', () => {
+    service.getEvents(50, 0).subscribe((response) => {
+      expect(response.events.length).toBe(0);
+    });
+
+    const req = httpMock.expectOne(
+      (r) => r.url === `${environment.apiBaseUrl}/api/events`,
+    );
+    expect(req.request.params.get('limit')).toBe('50');
+    expect(req.request.params.get('offset')).toBe('0');
+    req.flush({ events: [], limit: 50, offset: 0 });
+  });
+
+  it('builds a snapshot URL from an event id', () => {
+    expect(service.snapshotUrl('EVT0001')).toBe(
+      `${environment.apiBaseUrl}/api/events/EVT0001/snapshot`,
+    );
+  });
+
+  it('builds the MJPEG stream URL', () => {
+    expect(service.streamUrl()).toBe(`${environment.apiBaseUrl}/api/stream`);
+  });
+});
