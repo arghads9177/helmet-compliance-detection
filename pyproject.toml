@@ -4,11 +4,16 @@ version = "0.1.0"
 description = "Computer vision project: helmet-compliance-detection"
 requires-python = ">=3.11"
 dependencies = [
+    "fastapi>=0.139.2",
+    "httpx>=0.28.1",
     "imagehash>=4.3.2",
     "opencv-python-headless>=5.0.0.93",
     "pillow>=12.3.0",
+    "pydantic-settings>=2.14.2",
+    "python-multipart>=0.0.32",
     "pyyaml>=6.0",
     "ultralytics>=8.4.102",
+    "uvicorn>=0.51.0",
 ]
 
 [dependency-groups]
@@ -25,7 +30,11 @@ build-backend = "hatchling.build"
 packages = ["ml"]
 
 [tool.pytest.ini_options]
-testpaths = ["ml/tests", "tests"]
+testpaths = ["ml/tests", "tests", "api-services/tests"]
+# api-services/tests and tests/ both contain a package named "tests" (api-services/ can't
+# itself be a Python package -- the hyphen is invalid), which collides under the default
+# prepend import mode. importlib mode imports each test file independently instead.
+addopts = "--import-mode=importlib"
 
 [tool.ruff]
 line-length = 100

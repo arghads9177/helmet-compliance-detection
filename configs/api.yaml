@@ -7,3 +7,14 @@ cors_allowed_origins:
 rate_limit_per_minute: 60
 pagination_default_page_size: 50
 pagination_max_page_size: 200
+
+# Phase 5 event storage. Non-secret pipeline paths -- versioned alongside the code that
+# reads them, per Configuration Management convention. Reuses configs/inference.yaml for
+# model weights/thresholds/state-machine params.
+event_db_path: outputs/events.db
+snapshot_dir: outputs/inference/images
+
+# Background inference worker (Spec Gap #2): camera-loop retry/backoff before
+# LiveState.camera_connected is set False.
+camera_retry_backoff_seconds: 2.0
+camera_max_retries: 5
