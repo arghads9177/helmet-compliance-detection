@@ -26,6 +26,10 @@ def iter_frames(source: str | int, max_frames: int | None = None) -> Iterator[np
     capture = cv2.VideoCapture(source)
     if not capture.isOpened():
         raise ValueError(f"Could not open frame source: {source}")
+    # Keep only the newest frame buffered so a slow consumer (inference is the dominant
+    # cost, see docs/reports/performance_round1.md) doesn't fall further behind a live
+    # source's real-time backlog with every frame processed.
+    capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
     try:
         count = 0
         while max_frames is None or count < max_frames:

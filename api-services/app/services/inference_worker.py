@@ -128,6 +128,13 @@ class InferenceWorker:
                     logger.error("Camera %s unreachable after %d retries, giving up", self.camera_source, retries)
                     return
                 continue
+            # Without this, an IP-webcam stream that arrives faster than we can run
+            # inference builds up a backlog inside cv2/ffmpeg's internal buffer, so `read()`
+            # keeps handing us older and older frames and the displayed feed falls further
+            # behind real time the longer it runs. A buffer of 1 forces every `read()` to
+            # drop stale frames and return the newest one, trading "process every frame" for
+            # "process the current moment" -- the right trade for a live dashboard.
+            capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
             retries = 0
             last_time = time.monotonic()

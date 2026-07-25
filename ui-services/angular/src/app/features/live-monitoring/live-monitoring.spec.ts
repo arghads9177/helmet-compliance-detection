@@ -73,4 +73,44 @@ describe('LiveMonitoring', () => {
     });
     fixture.destroy();
   }));
+
+  it('shows "No Person Detected" when person_count is 0, even if a stray box lingers', () => {
+    const fixture = TestBed.createComponent(LiveMonitoring);
+    fixture.detectChanges();
+    httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
+      camera_connected: true,
+      fps: 12,
+      compliance_state: 'NO_VIOLATION',
+      person_count: 0,
+      helmet_count: 0,
+      no_helmet_count: 0,
+      total_violations: 0,
+      last_violation_time: null,
+      model_version: 'round1',
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cameraDisplayState).toBe('no_person');
+    expect(fixture.nativeElement.textContent).toContain('No Person Detected');
+  });
+
+  it('shows "Helmet Detected" when a person is present and compliant', () => {
+    const fixture = TestBed.createComponent(LiveMonitoring);
+    fixture.detectChanges();
+    httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
+      camera_connected: true,
+      fps: 12,
+      compliance_state: 'NO_VIOLATION',
+      person_count: 1,
+      helmet_count: 1,
+      no_helmet_count: 0,
+      total_violations: 0,
+      last_violation_time: null,
+      model_version: 'round1',
+    });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.cameraDisplayState).toBe('compliant');
+    expect(fixture.nativeElement.textContent).toContain('Helmet Detected');
+  });
 });

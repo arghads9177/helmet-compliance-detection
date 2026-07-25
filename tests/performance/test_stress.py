@@ -74,6 +74,9 @@ class FlakyThenWorkingCapture:
     def isOpened(self):  # noqa: N802 - matches cv2.VideoCapture's API
         return self._attempt > self._flaky_opens
 
+    def set(self, prop_id, value):  # noqa: N802 - matches cv2.VideoCapture's API
+        pass
+
     def read(self):
         if self._frames_left <= 0:
             return False, None

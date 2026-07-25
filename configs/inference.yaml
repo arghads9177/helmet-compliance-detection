@@ -2,8 +2,25 @@
 # The model file itself is the "currently blessed" model in ml/models/ — gitignored.
 
 model_weights: ml/models/best.pt
-img_size: 640
-conf_threshold: 0.35
+# 480, not the training-time 640: YOLO inference cost scales ~quadratically with img_size,
+# and docs/reports/performance_round1.md measured the 640 path at ~665ms/frame (~1.5 FPS)
+# on this CPU-only dev machine -- the dominant cost in the whole pipeline, not something
+# buffering/encoding tweaks can touch. 480 trades a modest amount of small-object recall
+# for roughly a 1.7x speedup; raise back to 640 if accuracy on the deployment hardware
+# matters more than live FPS (re-run scripts/evaluation/validate_deployed_accuracy.py
+# after changing this, since accuracy_validation_round1.md was measured at 640).
+img_size: 480
+# 0.5, not the training/validation-time 0.35: the round1 model was trained on a different
+# image domain (see docs/reports gaps -- "no Round 2 mobile-domain data"), and a bare head
+# was seen misclassified as "helmet" at 0.42 confidence on a live mobile-camera frame --
+# barely above the old 0.35 floor. accuracy_validation_round1.md's own per-class numbers
+# already show helmet precision is the weaker class (0.8346, 21 FP out of 127) even
+# in-domain; on genuinely out-of-domain frames (close-up selfie angle, motion blur) weak
+# borderline detections like that are exactly what a low threshold lets through. Raising
+# the floor is a mitigation, not a fix -- it trades some recall (a real no_helmet at 0.4
+# confidence would now also be dropped) for fewer confident-looking wrong boxes; closing
+# the gap for real needs Round 2 training data from this camera's actual domain.
+conf_threshold: 0.5
 iou_threshold: 0.5
 device: auto   # auto | cpu | cuda:0
 

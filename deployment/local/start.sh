@@ -24,10 +24,20 @@ UI_PORT=4200
 mkdir -p "$RUN_DIR" "$LOG_DIR"
 
 port_in_use() {
-    # `uv run <cmd>` forks rather than exec-replacing, so the PID we track is a
-    # wrapper, not necessarily the process holding the port -- port occupancy, not PID
-    # liveness, is the reliable signal for "is this service already running".
-    command -v lsof >/dev/null 2>&1 && [[ -n "$(lsof -ti tcp:"$1" 2>/dev/null || true)" ]]
+    # A plain TCP connect probe via bash's /dev/tcp, not `lsof`/`ss` -- those enumerate
+    # every process's open file descriptors to map a socket back to a PID, which needs
+    # read access `lsof` doesn't always have (sandboxed/containerized shells in
+    # particular can see the port respond over loopback while `lsof -ti` reports
+    # nothing, which previously made this check false-negative and made start.sh roll
+    # back a server that had actually come up cleanly). A connect attempt only needs
+    # the kernel's routing, not process introspection, so it works everywhere.
+    #
+    # The fd-open/close must both happen inside the `(...)` subshell: a bare `exec
+    # 3<>...`/`exec 3>&-` with no command word applies its redirections to the calling
+    # shell *permanently*, not just to this check -- done at the top level that would
+    # silently nuke start.sh's own stderr (and everything piped through it) the first
+    # time this function runs.
+    (exec 3<>"/dev/tcp/127.0.0.1/$1" && exec 3>&-) 2>/dev/null
 }
 
 if port_in_use "$API_PORT"; then
@@ -76,7 +86,12 @@ wait_for_port() {
     done
 }
 
-if ! wait_for_port "$API_PORT" "api-services" "$API_LOG" 20; then
+# 90s, not 20s: when CAMERA_URL is set, api-services' FastAPI lifespan loads the YOLO
+# model AND opens cv2.VideoCapture on the camera synchronously before the port starts
+# accepting connections (main.py's `if settings.camera_url and app.state.model_loaded`
+# branch) -- noticeably slower than the camera-less path a tighter timeout was tuned
+# against, especially on a loaded CPU-only machine.
+if ! wait_for_port "$API_PORT" "api-services" "$API_LOG" 90; then
     "$REPO_ROOT/deployment/local/stop.sh" >/dev/null 2>&1 || true
     exit 1
 fi

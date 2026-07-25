@@ -45,4 +45,17 @@ export class LiveMonitoring {
   get isViolationActive(): boolean {
     return this.status()?.compliance_state === 'VIOLATION_ACTIVE';
   }
+
+  /** Per-frame presence/compliance for the stream overlay badge -- distinct from
+   * `compliance_state`, which is FR-4/5/6's debounced *event* state and stays
+   * VIOLATION_ACTIVE through grace-period clear frames. This reflects what the current
+   * frame's detections actually show, including "nobody in view" as its own state,
+   * rather than folding it into the same bucket as "person present, helmet on". */
+  get cameraDisplayState(): 'no_person' | 'compliant' | 'violation' {
+    const s = this.status();
+    if (!s || s.person_count === 0) {
+      return 'no_person';
+    }
+    return s.no_helmet_count > 0 ? 'violation' : 'compliant';
+  }
 }
