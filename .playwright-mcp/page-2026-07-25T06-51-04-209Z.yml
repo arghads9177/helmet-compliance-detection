@@ -1,0 +1,10 @@
+- generic [ref=e3]:
+  - banner [ref=e5]:
+    - navigation [ref=e6]:
+      - generic [ref=e7]: Helmet Compliance Detection
+      - generic [ref=e12]:
+        - link "Live Monitoring" [ref=e13] [cursor=pointer]:
+          - /url: /live
+        - link "Event Log" [ref=e14] [cursor=pointer]:
+          - /url: /events
+  - main [ref=e15]
