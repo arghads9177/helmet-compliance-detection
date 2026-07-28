@@ -163,6 +163,7 @@ ui-services/config/.env
 data/raw/
 data/interim/
 data/processed/
+data/processed_v3/
 !data/**/.gitkeep
 !data/metadata/
 

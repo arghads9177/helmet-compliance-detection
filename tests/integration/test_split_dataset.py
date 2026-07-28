@@ -4,8 +4,10 @@ import pytest
 import yaml
 from PIL import Image
 
+from scripts.dataset_split.split_by_video import write_split_csv
 from scripts.dataset_split.split_dataset import (
     assemble_split,
+    assignment_from_split_csv,
     build_strata,
     collect_statistics,
     stratified_split,
@@ -156,3 +158,32 @@ def test_assemble_copies_images_and_labels_and_writes_yaml(tmp_path):
     }
     assert stats["test"]["background_images"] == 1
     assert stats["total"]["images"] == 4
+
+
+def test_assignment_from_split_csv_matches_prior_version_exactly(tmp_path):
+    """A v3-style rerun with --from-split-csv must reproduce a prior version's
+    train/val/test assignment exactly, not re-stratify -- otherwise a head-vs-person
+    comparison would be confounded by different images landing in different splits."""
+    prior_assignment = {"a.jpg": "train", "b.jpg": "val", "c.jpg": "test", "d.jpg": "train"}
+    split_csv = tmp_path / "image_splits.csv"
+    write_split_csv(prior_assignment, split_csv)
+
+    assignment, missing_from_csv = assignment_from_split_csv(
+        set(prior_assignment), split_csv
+    )
+
+    assert assignment == prior_assignment
+    assert missing_from_csv == []
+
+
+def test_assignment_from_split_csv_reports_images_missing_from_csv(tmp_path):
+    prior_assignment = {"a.jpg": "train", "b.jpg": "val"}
+    split_csv = tmp_path / "image_splits.csv"
+    write_split_csv(prior_assignment, split_csv)
+
+    assignment, missing_from_csv = assignment_from_split_csv(
+        {"a.jpg", "b.jpg", "new.jpg"}, split_csv
+    )
+
+    assert assignment == prior_assignment
+    assert missing_from_csv == ["new.jpg"]

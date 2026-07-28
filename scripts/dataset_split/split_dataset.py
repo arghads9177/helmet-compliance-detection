@@ -104,6 +104,29 @@ def stratified_split(
     return assignment
 
 
+def read_split_csv(path: Path) -> dict[str, str]:
+    """Read a `filename,split` CSV as written by `write_split_csv` into an assignment
+    dict. Used by --from-split-csv to inherit a prior version's train/val/test
+    assignment exactly, instead of re-stratifying -- keeps a head-vs-person (or any
+    other) A/B comparison from being confounded by different images landing in
+    different splits."""
+    with path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        return {row["filename"]: row["split"] for row in reader}
+
+
+def assignment_from_split_csv(
+    image_names: set[str], split_csv_path: Path
+) -> tuple[dict[str, str], list[str]]:
+    """Restrict an inherited filename,split CSV to the images actually present. Returns
+    (assignment, missing_from_csv) -- images present here but absent from the CSV,
+    mirroring build_strata's (strata, missing_labels) shape."""
+    inherited = read_split_csv(split_csv_path)
+    assignment = {name: inherited[name] for name in image_names if name in inherited}
+    missing_from_csv = sorted(image_names - inherited.keys())
+    return assignment, missing_from_csv
+
+
 def build_strata(images_dir: Path, labels_dir: Path) -> tuple[dict[str, list[str]], list[str]]:
     """Group image filenames by class-composition stratum. Images with no label file are
     returned separately — an unlabeled image is a review gap, not a background negative,
@@ -208,6 +231,15 @@ def main() -> None:
     parser.add_argument(
         "--split-csv", type=Path, default=Path("data/metadata/splits/image_splits.csv")
     )
+    parser.add_argument(
+        "--from-split-csv",
+        type=Path,
+        default=None,
+        help="Inherit a prior version's train/val/test assignment from a "
+        "filename,split CSV (as written by --split-csv) instead of re-stratifying. "
+        "Keeps a comparison between dataset versions from being confounded by a "
+        "different split.",
+    )
     parser.add_argument("--statistics", type=Path, default=Path("data/metadata/statistics.csv"))
     parser.add_argument(
         "--allow-missing-labels",
@@ -217,21 +249,54 @@ def main() -> None:
     args = parser.parse_args()
 
     setup_logging()
-    strata, missing_labels = build_strata(args.images, args.labels)
+    image_names = {
+        p.name for p in args.images.iterdir() if p.suffix.lower() in IMAGE_EXTENSIONS
+    }
 
-    if missing_labels:
-        logger.warning("%d images have no label file: %s", len(missing_labels), missing_labels[:20])
-        if not args.allow_missing_labels:
+    if args.from_split_csv:
+        assignment, missing_from_csv = assignment_from_split_csv(image_names, args.from_split_csv)
+        if missing_from_csv:
             logger.error(
-                "Refusing to split with unlabeled images -- finish the review pass, or pass "
-                "--allow-missing-labels to exclude them."
+                "%d images have no entry in %s: %s",
+                len(missing_from_csv), args.from_split_csv, missing_from_csv[:20],
             )
             raise SystemExit(1)
 
-    for stratum, filenames in sorted(strata.items()):
-        logger.info("Stratum %-15s %d images", stratum, len(filenames))
+        missing_labels = sorted(
+            name for name in assignment if not (args.labels / f"{Path(name).stem}.txt").exists()
+        )
+        if missing_labels:
+            logger.warning(
+                "%d images have no label file: %s", len(missing_labels), missing_labels[:20]
+            )
+            if not args.allow_missing_labels:
+                logger.error(
+                    "Refusing to split with unlabeled images -- finish the review pass, or pass "
+                    "--allow-missing-labels to exclude them."
+                )
+                raise SystemExit(1)
+            assignment = {
+                name: split for name, split in assignment.items() if name not in missing_labels
+            }
+    else:
+        strata, missing_labels = build_strata(args.images, args.labels)
 
-    assignment = stratified_split(strata, args.train, args.val, args.test, args.seed)
+        if missing_labels:
+            logger.warning(
+                "%d images have no label file: %s", len(missing_labels), missing_labels[:20]
+            )
+            if not args.allow_missing_labels:
+                logger.error(
+                    "Refusing to split with unlabeled images -- finish the review pass, or pass "
+                    "--allow-missing-labels to exclude them."
+                )
+                raise SystemExit(1)
+
+        for stratum, filenames in sorted(strata.items()):
+            logger.info("Stratum %-15s %d images", stratum, len(filenames))
+
+        assignment = stratified_split(strata, args.train, args.val, args.test, args.seed)
+
     counts = assemble_split(args.images, args.labels, assignment, args.output)
     logger.info("Assembled %s into %s", counts, args.output)
 

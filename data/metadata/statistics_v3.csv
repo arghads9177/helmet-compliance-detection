@@ -1,0 +1,5 @@
+split,images,helmet_boxes,no_helmet_boxes,background_images
+train,516,1103,772,10
+val,65,161,81,1
+test,65,120,110,2
+total,646,1384,963,13

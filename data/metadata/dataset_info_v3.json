@@ -1,0 +1,75 @@
+{
+  "dataset_version": "helmet-dataset-v3",
+  "status": "built",
+  "description": "Head-level re-annotation of the same 646 images as helmet-dataset-v2, replacing full-person boxes to remove the torso/clothing/pose shortcut identified in Round 1 (measured: 47.5% of correctly-detected boxes kept their label with the helmet region completely erased). Trainable -- feeds Phase F training. v2 is not retired: both are built side by side on the identical train/val/test split for an A/B comparison. See .claude/feature-specs/head-level-reannotation.md.",
+  "updated": "2026-07-28",
+  "classes": {
+    "0": "helmet",
+    "1": "no_helmet"
+  },
+  "box_definition": "Tight head box: top of helmet/hair to chin/jawline, ear to ear. Shoulders excluded. See docs/workflow/head_annotation_guide.md, which supersedes docs/workflow/dataset_plan.md §Classes for this version.",
+  "sources": [
+    {
+      "name": "Same 646 raw images as helmet-dataset-v2 (SHWD-style: filename families 000000.jpg, part2_*, PartA_*, PartB_*)",
+      "url": "https://github.com/njvisionpower/Safety-Helmet-Wearing-Dataset",
+      "local_path": "data/raw/images/",
+      "images_usable": 646,
+      "annotations_included": false,
+      "annotations_note": "Planned recovery of the source's own head-level Pascal-VOC annotations (Phase A of the feature spec) turned out to be infeasible: the upstream GitHub repo does not carry VOC2028/Annotations/ in its git history -- the dataset is distributed only via a Baidu Drive link, not fetchable via git. All 646 images were therefore hand-annotated at head level from scratch rather than recovered-and-corrected."
+    }
+  ],
+  "head_level_recovery": {
+    "attempted": true,
+    "outcome": "infeasible -- upstream repo (njvisionpower/SafetyHelmetWearing-Dataset) has no VOC2028/Annotations/ in its master branch or any tag/branch; dataset is Baidu-Drive-only",
+    "images_recovered": 0,
+    "images_hand_annotated": 646,
+    "decision": "abandon automated recovery, full manual annotation for all 646 images"
+  },
+  "review": {
+    "tool": "Label Studio",
+    "workflow": "docs/workflow/head_annotation_guide.md",
+    "project": "helmet-review-v3-head (id 5)",
+    "task_file": "data/interim/label_studio/head_review_tasks.json",
+    "export_file": "data/interim/label_studio/head_review_export.json",
+    "completed": true,
+    "completed_date": "2026-07-28",
+    "tasks_reviewed": 646,
+    "tasks_skipped_unreviewed": 0,
+    "pre_annotations": "none -- every box drawn from scratch, since Phase A recovery did not happen"
+  },
+  "qc": {
+    "qc_annotations": "clean -- 0 invalid boxes, 0 degenerate boxes, 0 out-of-range classes, 0 duplicate annotations, 0 malformed lines (646 label files, 2347 boxes)",
+    "class_balance_audit": "majority class fraction 0.590, within <=0.65 target",
+    "validate_dataset_per_split": "clean on train/val/test -- 0 corrupted, 0 zero-dimension, 0 missing/orphan labels, 0 duplicate groups"
+  },
+  "split_policy": "Inherited exactly from helmet-dataset-v2 via --from-split-csv (data/metadata/splits/image_splits.csv) -- scripts/dataset_split/split_dataset.py, bypassing re-stratification. Verified byte-identical filename sets per split against data/processed/. This keeps the head-vs-person comparison from being confounded by a different split.",
+  "counts": {
+    "total_images": 646,
+    "helmet_boxes": 1384,
+    "no_helmet_boxes": 963,
+    "background_images": 13,
+    "majority_class_fraction": 0.590,
+    "per_split": {
+      "train": {"images": 516, "helmet_boxes": 1103, "no_helmet_boxes": 772, "background_images": 10},
+      "val": {"images": 65, "helmet_boxes": 161, "no_helmet_boxes": 81, "background_images": 1},
+      "test": {"images": 65, "helmet_boxes": 120, "no_helmet_boxes": 110, "background_images": 2}
+    }
+  },
+  "targets_met": {
+    "total_images_1500_3000": false,
+    "class_balance_65_35": true,
+    "background_negatives_5_10_pct": false,
+    "phase2_domain_share_30_40_pct": false
+  },
+  "known_issues": [
+    "Inherits helmet-dataset-v2's open issues unchanged, per the feature spec: background-negative rate is 2.0% (13/646), still under the 5-10% target; mobile-recording domain share is still 0%. Neither is fixed by head-level re-annotation -- both remain open against the separate mobile-capture track.",
+    "Do not compare mAP against v1/v2 headline numbers -- head detection is a harder task than person detection and includes tiny far-field heads, so v3's mAP50 is expected to look worse than v2's 0.8929 even if real-world label stability improves. Judge this version on the head-reliance test and on real-footage flicker, not mAP.",
+    "Box count differs from v2 by design: 2347 head boxes vs v2's 2451 person boxes over the same 646 images -- SHWD-style head-level review finds some heads the COCO person detector at conf 0.4 missed, and skips some person boxes whose head was fully occluded."
+  ],
+  "next_steps": [
+    "Verification gate 1 (primary success criterion): scripts/evaluation/head_reliance_test.py -- reproduce the top-30%-occlusion experiment on v3. Target <10% class-unchanged, vs v2's measured 47.5%.",
+    "Phase F: train on this dataset with configs/training_v3.yaml (img_size 960, up from v2's 640 -- head boxes are small, projected median ~70-80px for no_helmet at p10 ~25px).",
+    "Judge v2 vs v3 on the same held-out real-camera clip for per-frame label stability on individual people -- the flicker this work exists to fix.",
+    "Decide and record a minimum head-size floor in docs/workflow/head_annotation_guide.md (currently a TODO) once a full review pass has been judged for practical labelability at small sizes."
+  ]
+}

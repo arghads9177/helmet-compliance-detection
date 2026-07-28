@@ -5,6 +5,12 @@ Source: `docs/helmet-compliance-poc-spec.md` §6. Tracked against
 
 ## Classes
 
+**Superseded (2026-07-25) — see `docs/workflow/head_annotation_guide.md`.** The
+full-person box definition below produced a classifier keyed on torso/clothing/pose
+rather than the head (measured: 47.5% of correctly-detected boxes kept their label with
+the helmet region completely erased). `helmet-dataset-v3` re-annotates at **head level**;
+the table below documents `helmet-dataset-v2` and earlier only.
+
 | ID | Name | Definition |
 |---|---|---|
 | 0 | `helmet` | Full-person box, helmet worn on head (incl. facing away with helmet visible) |

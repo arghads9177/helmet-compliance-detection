@@ -1,0 +1,27 @@
+# Training hyperparameters for helmet-dataset-v3 (head-level re-annotation).
+# Mirrors configs/training.yaml (v2, full-person) with one key difference: img_size.
+# Head boxes are small (projected median ~70-80px at 640 for no_helmet, ~25px at p10),
+# so 960 is used instead of 640 -- cheap for yolo11n; escalate to yolo11s only if
+# small-object recall is still short. See .claude/feature-specs/head-level-reannotation.md.
+#
+# Not loaded by a config-driven trainer -- per docs/implementation-plan.md Phase 2's
+# recorded deviation, training runs in notebooks/02_training_v3.ipynb on Colab (no local
+# GPU), with hyperparameters pinned in the notebook's config cell. This file mirrors
+# those values as the reviewable record, same convention as configs/training.yaml for v2.
+
+epochs: 100
+batch_size: 16
+lr: 0.001
+seed: 42
+img_size: 960
+
+base_weights: null   # e.g. yolo26s.pt — pretrained checkpoint to fine-tune from
+
+augmentation:
+  hflip: 0.5
+  mosaic: 1.0
+  # Document anything intentionally disabled and why (e.g. vflip: 0 — orientation is fixed on site).
+
+tracking:
+  backend: wandb   # wandb | mlflow | none
+  project: null
