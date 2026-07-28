@@ -18,6 +18,27 @@ error_analysis:
   confidence_threshold: 0.35
   worst_offenders_count: 12
 
+head_reliance:
+  # Head-reliance acceptance gate for helmet-dataset-v3 (head-level re-annotation) --
+  # the primary success criterion, see .claude/feature-specs/head-level-reannotation.md.
+  # For every correctly-detected ground-truth box (matched at error_analysis's IoU/conf
+  # thresholds), blank occlusion_fraction of its height (from the top) and re-predict; if
+  # the class survives with the class-bearing region erased, the model isn't reading it.
+  #
+  # v2 used 0.3 (a person box's head-region-height ratio, measured at 0.303) to erase
+  # just the head while leaving the body intact as the shortcut under test. A head-level
+  # box has no body left inside it to test a shortcut against, so 0.3 doesn't transfer --
+  # confirmed visually (rendered occluded crops): 30% of a head box's height only blanks
+  # background/hair-top margin above the box's actual visible helmet, leaving the whole
+  # hardhat visible. occlusion_fraction is 1.0 here instead: blank the *entire* head box,
+  # so "unchanged" now means the model classified correctly with zero legitimate
+  # class-bearing evidence in the box at all -- i.e. off surrounding context, not the
+  # head -- the closest analogue of the original shortcut concern for a head-only box.
+  occlusion_fraction: 1.0
+  # Baseline measured on v2 (person-level, ad hoc, not reproducible by this script since
+  # v2's boxes are full-person, not head-level): 47.5% class-unchanged.
+  class_unchanged_max: 0.10
+
 checkpoints_dir: artifacts/checkpoints
 experiment_results_dir: artifacts/experiment_results
 models_dir: ml/models
