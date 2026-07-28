@@ -19,17 +19,36 @@ from pathlib import Path
 import cv2
 import pytest
 
+from ml.evaluation.metadata import find_latest_metadata
 from ml.inference.predictor import Predictor
 from scripts.utilities.config import load_config
 
 MODEL_WEIGHTS = Path("ml/models/best.pt")
-TEST_IMAGES = Path("data/processed/images/test")
+EXPERIMENT_RESULTS_DIR = Path("artifacts/experiment_results")
 REPORTS_DIR = Path("docs/reports")
 
 
+def _promoted_metadata() -> dict | None:
+    return find_latest_metadata(EXPERIMENT_RESULTS_DIR)
+
+
 def _round_name() -> str:
-    experiment_results = sorted(Path("artifacts/experiment_results").glob("*/metadata.json"))
-    return experiment_results[-1].parent.name if experiment_results else "round1"
+    metadata = _promoted_metadata()
+    return metadata["version"] if metadata else "round1"
+
+
+def _test_images_dir() -> Path:
+    # Resolved from the promoted model's own metadata (dataset.processed_dir), not
+    # hardcoded to data/processed/ -- different dataset versions are not interchangeable
+    # (e.g. helmet-dataset-v3's head-level boxes vs helmet-dataset-v2's full-person
+    # boxes), and whichever version is promoted into ml/models/best.pt is the one this
+    # test must measure against.
+    metadata = _promoted_metadata()
+    processed_dir = metadata["dataset"]["processed_dir"] if metadata else "data/processed"
+    return Path(processed_dir) / "images" / "test"
+
+
+TEST_IMAGES = _test_images_dir()
 
 
 def _measure_latencies_ms(predictor: Predictor, image_paths: list[Path]) -> list[float]:

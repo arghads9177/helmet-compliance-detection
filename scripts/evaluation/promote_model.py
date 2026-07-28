@@ -7,10 +7,23 @@ Round-independent by design: the only thing that changes between Round 1 and Rou
 weights and writes a *new* `artifacts/experiment_results/round2/metadata.json` alongside
 the Round 1 one (never overwritten) -- no code or config edits needed.
 
+`--version` is the same idea for a non-round build like `helmet-dataset-v3` (head-level
+re-annotation, not a training round -- see
+`.claude/feature-specs/head-level-reannotation.md`): pass exactly one of `--round`/
+`--version`. `api-services`' `model_info.read_promoted_model_metadata` already globs
+`artifacts/experiment_results/*/metadata.json` by mtime, so a `v3/` directory name is
+picked up identically to `round1/`/`round2/` with no API code changes.
+
 Usage:
     uv run python -m scripts.evaluation.promote_model --round 1 \
         --status provisional \
         --notes "Pipeline-validation round; no mobile-recording data yet."
+
+    uv run python -m scripts.evaluation.promote_model --version v3 \
+        --status provisional \
+        --dataset-info data/metadata/dataset_info_v3.json \
+        --processed-dir data/processed_v3 \
+        --notes "Head-level re-annotation; head-reliance gate passed (0% class-unchanged)."
 """
 from __future__ import annotations
 
@@ -39,10 +52,14 @@ def copy_weights(checkpoint_dir: Path, models_dir: Path) -> list[str]:
     exports = []
     for filename in ("best.pt", "last.pt", "best.onnx"):
         src = checkpoint_dir / filename
+        dest = models_dir / filename
         if not src.exists():
+            # A stale export from a previously promoted version (e.g. best.onnx) would
+            # otherwise silently point at the wrong model once best.pt is overwritten.
+            if dest.exists():
+                dest.unlink()
+                logger.info("Removed stale %s (no %s in this checkpoint)", dest, filename)
             continue
-        dest_name = "best.onnx" if filename == "best.onnx" else filename
-        dest = models_dir / dest_name
         shutil.copy2(src, dest)
         exports.append(str(dest))
         logger.info("Copied %s -> %s", src, dest)
@@ -51,18 +68,28 @@ def copy_weights(checkpoint_dir: Path, models_dir: Path) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--round", type=int, required=True)
+    round_group = parser.add_mutually_exclusive_group(required=True)
+    round_group.add_argument("--round", type=int, default=None)
+    round_group.add_argument(
+        "--version", type=str, default=None, help="e.g. v3 -- for a non-round build."
+    )
     parser.add_argument("--checkpoint-dir", type=Path, default=None)
     parser.add_argument("--status", choices=["provisional", "final"], default="provisional")
     parser.add_argument("--notes", type=str, required=True)
     parser.add_argument(
         "--dataset-info", type=Path, default=Path("data/metadata/dataset_info.json")
     )
+    parser.add_argument(
+        "--processed-dir",
+        type=str,
+        default="data/processed",
+        help="Where this version's split lives, for the metadata.json location field.",
+    )
     args = parser.parse_args()
 
     setup_logging()
     cfg = load_config("evaluation")
-    round_name = f"round{args.round}"
+    round_name = f"round{args.round}" if args.round is not None else args.version
     checkpoint_dir = args.checkpoint_dir or Path(cfg["checkpoints_dir"]) / round_name
     models_dir = Path(cfg["models_dir"])
     experiment_results_dir = Path(cfg["experiment_results_dir"])
@@ -97,6 +124,7 @@ def main() -> None:
         notes=args.notes,
         training_date=training_date,
         targets_report=targets_report,
+        processed_dir=args.processed_dir,
     )
     out_path = write_metadata(metadata, experiment_results_dir, round_name)
     logger.info(

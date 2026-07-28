@@ -3,7 +3,7 @@ import json
 import pytest
 import yaml
 
-from ml.evaluation.metadata import build_metadata, write_metadata
+from ml.evaluation.metadata import build_metadata, find_latest_metadata, write_metadata
 from ml.evaluation.targets import check_targets
 
 
@@ -78,6 +78,48 @@ def test_build_metadata_records_targets_when_report_given(checkpoint_dir, datase
     assert metadata["targets_all_met"] is False
     assert metadata["targets_met"]["no_helmet recall"] is False
     assert metadata["targets_met"]["mAP50 (overall)"] is True
+
+
+def test_build_metadata_location_reflects_processed_dir(checkpoint_dir, dataset_info_path):
+    metadata = build_metadata(
+        checkpoint_dir=checkpoint_dir,
+        dataset_info_path=dataset_info_path,
+        round_name="v3",
+        status="provisional",
+        git_commit="abc123",
+        exports=[],
+        notes="test run",
+        training_date="2026-07-28",
+        processed_dir="data/processed_v3",
+    )
+    assert metadata["version"] == "v3"
+    assert metadata["dataset"]["location"] == "data/processed_v3/ (see dataset.yaml)"
+    assert metadata["dataset"]["processed_dir"] == "data/processed_v3"
+
+
+def test_find_latest_metadata_picks_newest_by_mtime(tmp_path):
+    import os
+    import time
+
+    experiment_results_dir = tmp_path / "experiment_results"
+    older = experiment_results_dir / "round1"
+    newer = experiment_results_dir / "v3"
+    older.mkdir(parents=True)
+    newer.mkdir(parents=True)
+    (older / "metadata.json").write_text(json.dumps({"version": "round1"}))
+    (newer / "metadata.json").write_text(json.dumps({"version": "v3"}))
+    # Ensure a real mtime gap regardless of filesystem timestamp resolution.
+    now = time.time()
+    os.utime(older / "metadata.json", (now - 10, now - 10))
+    os.utime(newer / "metadata.json", (now, now))
+
+    result = find_latest_metadata(experiment_results_dir)
+
+    assert result == {"version": "v3"}
+
+
+def test_find_latest_metadata_returns_none_when_nothing_promoted(tmp_path):
+    assert find_latest_metadata(tmp_path / "experiment_results") is None
 
 
 def test_write_metadata_creates_versioned_file(tmp_path, checkpoint_dir, dataset_info_path):

@@ -8,6 +8,8 @@ re-derive mAP.
 
 Usage:
     uv run python -m scripts.evaluation.validate_deployed_accuracy --round 1
+    uv run python -m scripts.evaluation.validate_deployed_accuracy --version v3 \
+        --images data/processed_v3/images/test --labels data/processed_v3/labels/test
 """
 from __future__ import annotations
 
@@ -87,13 +89,17 @@ def write_report(round_name: str, report, targets: dict, reports_dir: Path) -> P
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--round", type=int, required=True)
+    round_group = parser.add_mutually_exclusive_group(required=True)
+    round_group.add_argument("--round", type=int, default=None)
+    round_group.add_argument(
+        "--version", type=str, default=None, help="e.g. v3 -- for a non-round build."
+    )
     parser.add_argument("--images", type=Path, default=Path("data/processed/images/test"))
     parser.add_argument("--labels", type=Path, default=Path("data/processed/labels/test"))
     args = parser.parse_args()
 
     setup_logging()
-    round_name = f"round{args.round}"
+    round_name = f"round{args.round}" if args.round is not None else args.version
     inference_cfg = load_config("inference")
     eval_cfg = load_config("evaluation")
 

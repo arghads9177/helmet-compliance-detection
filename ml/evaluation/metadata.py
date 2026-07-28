@@ -36,6 +36,7 @@ def build_metadata(
     notes: str,
     training_date: str,
     targets_report=None,
+    processed_dir: str = "data/processed",
 ) -> dict:
     """`status` is "provisional" (pipeline-validated, not yet trained on the full target
     domain -- e.g. Round 1 before mobile-recording data exists) or "final" (meets or has
@@ -62,7 +63,8 @@ def build_metadata(
         "dataset": {
             "name": dataset_info["dataset_version"],
             "version": dataset_info["dataset_version"],
-            "location": "data/processed/ (see dataset.yaml)",
+            "location": f"{processed_dir}/ (see dataset.yaml)",
+            "processed_dir": processed_dir,
             "num_train_images": per_split["train"]["images"],
             "num_val_images": per_split["val"]["images"],
             "num_test_images": per_split["test"]["images"],
@@ -96,6 +98,24 @@ def build_metadata(
         metadata["targets_all_met"] = targets_report.all_met
 
     return metadata
+
+
+def find_latest_metadata(experiment_results_dir: Path) -> dict | None:
+    """The currently-promoted version's metadata.json -- whichever `<version>/metadata.json`
+    under `experiment_results_dir` has the newest mtime, since `write_metadata` writes it
+    at the same time `promote_model.py` copies that version's weights into `ml/models/`.
+    Used by api-services' health/status endpoints and by any test that needs to know
+    which dataset the currently-promoted model actually corresponds to (different
+    versions are not interchangeable -- e.g. `helmet-dataset-v3`'s head-level boxes vs
+    `helmet-dataset-v2`'s full-person boxes)."""
+    candidates = sorted(
+        experiment_results_dir.glob("*/metadata.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not candidates:
+        return None
+    return json.loads(candidates[0].read_text())
 
 
 def write_metadata(metadata: dict, experiment_results_dir: Path, round_name: str) -> Path:

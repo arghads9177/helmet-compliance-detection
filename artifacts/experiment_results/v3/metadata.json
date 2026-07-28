@@ -1,0 +1,52 @@
+{
+  "model_name": "helmet-detector",
+  "version": "v3",
+  "status": "provisional",
+  "task": "object-detection",
+  "architecture": "yolo11n",
+  "base_weights": "yolo11n.pt",
+  "training_date": "2026-07-28",
+  "trained_by": "user (Colab T4)",
+  "git_commit": "f28ed650c0c34c84328b0d48f3d8ceb9bd90bd30",
+  "dataset": {
+    "name": "helmet-dataset-v3",
+    "version": "helmet-dataset-v3",
+    "location": "data/processed_v3/ (see dataset.yaml)",
+    "processed_dir": "data/processed_v3",
+    "num_train_images": 516,
+    "num_val_images": 65,
+    "num_test_images": 65,
+    "classes": [
+      "helmet",
+      "no_helmet"
+    ]
+  },
+  "hyperparameters": {
+    "epochs": 100,
+    "batch_size": 16,
+    "img_size": 960,
+    "lr0": 0.001,
+    "seed": 42,
+    "patience": 20
+  },
+  "metrics": {
+    "eval_set": "helmet-dataset-v3/test",
+    "mAP50": 0.8966418399050782,
+    "mAP50-95": 0.5862756010483927,
+    "helmet_precision": 0.9131924690911322,
+    "helmet_recall": 0.8766562813964193,
+    "no_helmet_precision": 0.8766822022756932,
+    "no_helmet_recall": 0.7909090909090909
+  },
+  "exports": [
+    "ml/models/best.pt",
+    "ml/models/last.pt"
+  ],
+  "notes": "Head-level re-annotation (helmet-dataset-v3). Head-reliance acceptance gate passed: 0% class-unchanged (target <10%, v2 baseline 47.5%) with full-box occlusion. mAP50 0.897 not compared against v2's 0.893 -- head detection is a harder task, per docs/reports/head_reliance_v3.md. img_size recalibrated 480->640 in configs/inference.yaml -- see comment there and docs/reports/accuracy_validation_v3.md.",
+  "targets_met": {
+    "mAP50 (overall)": true,
+    "no_helmet precision": true,
+    "no_helmet recall": false
+  },
+  "targets_all_met": false
+}
