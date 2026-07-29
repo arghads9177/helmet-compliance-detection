@@ -1,0 +1,14 @@
+{
+  "stats": {
+    "images": 508,
+    "helmet_boxes": 121,
+    "no_helmet_boxes": 210,
+    "images_with_no_detections": 203
+  },
+  "settings": {
+    "weights": "/media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection/ml/models/best.pt",
+    "conf_threshold": 0.35,
+    "iou_threshold": 0.5,
+    "img_size": 640
+  }
+}

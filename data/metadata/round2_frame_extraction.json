@@ -1,0 +1,23 @@
+{
+  "videos_dir": "data/raw/videos",
+  "output_dir": "data/interim/extracted_frames",
+  "every_nth": 5,
+  "clips_processed": 13,
+  "clips_failed": [],
+  "frames_per_clip": {
+    "video_1": 266,
+    "video_10": 387,
+    "video_11": 87,
+    "video_12": 90,
+    "video_13": 76,
+    "video_2": 212,
+    "video_3": 259,
+    "video_4": 153,
+    "video_5": 173,
+    "video_6": 152,
+    "video_7": 191,
+    "video_8": 749,
+    "video_9": 751
+  },
+  "total_frames_saved": 3546
+}

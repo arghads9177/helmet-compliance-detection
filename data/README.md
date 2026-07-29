@@ -3,7 +3,7 @@
 See `docs/workflow/dataset_plan.md` for the full plan. This file records what was
 actually built and where it came from.
 
-## Version `helmet-dataset-v2` (current) — GitHub helmet subset
+## Version `helmet-dataset-v2` (superseded by `v4`, see below) — GitHub helmet subset
 
 **Status: built and trainable.** Validated, deduplicated, human-reviewed in Label Studio,
 QC'd clean, and split into train/val/test. Feeds Phase 2 Round 1. Machine-readable detail
@@ -123,9 +123,67 @@ re-downloadable from the URL above if ever wanted back.
 The version string `helmet-dataset-v1` is **retired, not reused**: the current dataset is
 `v2` so that no trained model's `metadata.json` can point at an ambiguous version.
 
-## Round 2 — mobile camera recordings (not started)
+## Version `helmet-dataset-v4` (current) — v3 + Round 2 mobile recordings combined
 
-Requires a physical recording session with the phone used for inference; see
-`docs/workflow/dataset_plan.md`. Tooling ready: `scripts/preprocessing/extract_frames.py`
-and `scripts/dataset_split/split_by_video.py` (frames must be split by source clip, never
-by `split_dataset.py`).
+**Status: built and trainable.** 13 real clips received in `data/raw/videos/`
+(`video_1.mp4`–`video_13.mp4`), processed, human-reviewed, and combined with
+`helmet-dataset-v3` — the first version with real mobile-domain data. Full detail:
+`docs/workflow/dataset_plan.md` §Round 2, `.claude/feature-specs/phase1-round2-mobile-videos.md`,
+machine-readable record in `data/metadata/dataset_info_v4.json`.
+
+- **Combined counts:** 1,054 images (747/144/163 train/val/test), 1,499 `helmet` /
+  1,172 `no_helmet` boxes, 117 background images (11.1%). Majority class fraction 0.561;
+  mobile-domain share 39.0%.
+- **Built by:** `scripts/dataset_split/combine_datasets.py` (new) — copies
+  `helmet-dataset-v3` wholesale (its own split untouched) and assembles Round 2's
+  reviewed frames (split by `split_by_video.py`, session-based) into the same
+  `data/processed_v4/`; then `scripts/preprocessing/balance_background_frames.py` (new)
+  caps the train background share.
+- **Rebuilt once, same day**, after review found the first build had (1) all three
+  hardhat clips in train — no mobile `helmet` data in val/test to measure against — and
+  (2) 22.3% background in train. Both fixed via session pinning and background
+  balancing; see `docs/workflow/dataset_plan.md` §Round 2.
+- **Validation:** `validate_dataset.py` clean on **all three** splits.
+- **Known ceiling:** all 115 mobile `helmet` boxes come from three clips in one room
+  with ~2–3 people and one white hardhat — domain-matched for camera/scene, not for
+  helmet variety. See `dataset_info_v4.json` → `known_issues`.
+- **Not yet done:** re-training (`notebooks/02_training.ipynb`, img_size 960) and the
+  head-reliance / evaluation / promotion gates — this is a data-engineering artifact,
+  not yet a trained model version.
+
+### Round 2 — mobile camera recordings (review complete, feeding v4)
+
+13 real clips received in `data/raw/videos/` (`video_1.mp4`–`video_13.mp4`) and run
+through the full data-engineering pipeline. Full detail:
+`docs/workflow/dataset_plan.md` §Round 2, `.claude/feature-specs/phase1-round2-mobile-videos.md`.
+
+- **Source:** two content families, both kept at the user's explicit confirmation —
+  `video_1`–`10` (1080×1920, indoor/domestic, no PPE — contributes `no_helmet`/bare-head
+  diversity and background-negative frames) and `video_11`–`13` (478×850, person walking
+  in an unfinished room wearing a hardhat — on-domain `helmet` examples).
+- **Extraction:** `scripts/preprocessing/extract_mobile_video_frames.py`, every 5th frame
+  → 3,546 frames, `data/metadata/round2_frame_extraction.json`.
+- **Thinning:** `scripts/preprocessing/thin_video_frames.py`, per-session sequential
+  perceptual-hash dedup (min-distance 10) → **508 kept**,
+  `data/metadata/round2_frame_selection.json`.
+- **Pre-annotation:** `scripts/annotation/auto_label_heads.py`, using the deployed
+  head-level model (`ml/models/best.pt`, `helmet-dataset-v3`) at conf 0.35 → 121 `helmet`
+  / 210 `no_helmet` boxes, 203/508 images with no detections (expected — background
+  frames plus exactly the out-of-domain misses this round exists to fix),
+  `data/metadata/round2_auto_label_report.json`.
+- **Review task file:** `data/interim/label_studio/round2_review_tasks.json` (508 tasks).
+- **Annotation scheme:** head-level per `docs/workflow/head_annotation_guide.md`, not the
+  full-person definition this dataset's v2 build used.
+- **Human review:** complete (2026-07-29), Label Studio project
+  `helmet-review-round2-mobile` (id 6) — 508/508 reviewed, 0 skipped. Exported and
+  converted via `label_studio_to_yolo.py --require-all-reviewed` →
+  `data/interim/round2_reviewed_labels/`. QC clean (508 files, 324 boxes, 0 issues);
+  class balance: helmet 115 / no_helmet 209 / background 204 (majority fraction 0.645).
+- **Split:** `scripts/dataset_split/split_by_video.py` (session-based, seed 42) with four
+  sessions pinned (`video_1=val`, `video_12=val`, `video_7=test`, `video_13=test`) so each
+  split holds both a hardhat clip and a domestic clip → 9 train / 2 val / 2 test sessions
+  = 331/79/98 frames, `data/metadata/splits/round2_splits.csv`.
+- **Background balancing:** 97 of the 508 frames were surplus train background and were
+  dropped from the assembled dataset (they remain in `data/interim/`, so a different
+  ratio can be rebuilt without redoing review).
+- **Combined into `helmet-dataset-v4`** — see that section above.

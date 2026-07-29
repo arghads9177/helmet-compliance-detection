@@ -1,0 +1,8 @@
+path: /media/argha-ds/F9AD-D6C3/softmeets/cv-poc/helmet-compliance-detection/data/processed_v4
+train: images/train
+val: images/val
+test: images/test
+nc: 2
+names:
+  0: helmet
+  1: no_helmet

@@ -1,0 +1,61 @@
+{
+  "images_dir": "data/interim/extracted_frames",
+  "min_distance": 10,
+  "sessions": 13,
+  "total_extracted": 3546,
+  "total_kept": 508,
+  "per_session": {
+    "video_1": {
+      "extracted": 266,
+      "kept": 36
+    },
+    "video_10": {
+      "extracted": 387,
+      "kept": 9
+    },
+    "video_11": {
+      "extracted": 87,
+      "kept": 45
+    },
+    "video_12": {
+      "extracted": 90,
+      "kept": 43
+    },
+    "video_13": {
+      "extracted": 76,
+      "kept": 30
+    },
+    "video_2": {
+      "extracted": 212,
+      "kept": 20
+    },
+    "video_3": {
+      "extracted": 259,
+      "kept": 18
+    },
+    "video_4": {
+      "extracted": 153,
+      "kept": 25
+    },
+    "video_5": {
+      "extracted": 173,
+      "kept": 51
+    },
+    "video_6": {
+      "extracted": 152,
+      "kept": 38
+    },
+    "video_7": {
+      "extracted": 191,
+      "kept": 68
+    },
+    "video_8": {
+      "extracted": 749,
+      "kept": 92
+    },
+    "video_9": {
+      "extracted": 751,
+      "kept": 33
+    }
+  }
+}

@@ -72,23 +72,82 @@ rather than reused, so no model can cite it ambiguously.
   composition (`helmet_only` / `no_helmet_only` / `mixed` / `background`), seeded, into
   `data/processed/{images,labels}/{train,val,test}/` at 80/10/10.
 
-## Round 2 — Mobile Camera Recordings (not started)
+## Round 2 — Mobile Camera Recordings
 
-Requires a physical recording session with the same camera/phone used for inference:
+**Status (2026-07-29): human review complete, combined into `helmet-dataset-v4`.**
+Full plan and rationale in
+`.claude/feature-specs/phase1-round2-mobile-videos.md`. The user supplied 13 real clips
+directly in `data/raw/videos/` (not the originally-sketched
+`data/raw/mobile_recordings/<date>_session<N>_clip<NN>.mp4` path — `data/raw/` is
+immutable, so the videos were left where placed rather than renamed).
 
-- 10–15 clips, 1–2 min each, people walking in/out of frame, with/without helmets,
-  varying distance/angle/lighting.
-- Hard cases: helmet in hand, facing away, partial occlusion, multi-person scenes.
-- Store to `data/raw/mobile_recordings/<date>_session<N>_clip<NN>.mp4`.
+**Annotation scheme:** head-level, per `docs/workflow/head_annotation_guide.md` — Round 2
+was originally planned against full-person boxes, but that definition is superseded
+project-wide by the `helmet-dataset-v3` re-annotation
+(`.claude/feature-specs/head-level-reannotation.md`). Class IDs (`helmet`=0,
+`no_helmet`=1) are unchanged.
 
-Tooling ready for when recordings exist:
+**Source clips:** 13 clips, ~592s total, two resolution families —
+`video_1`–`video_10` (1080×1920, indoor/domestic content, confirmed intentional by the
+user: contributes `no_helmet`/bare-head diversity and much-needed background-negative
+frames) and `video_11`–`video_13` (478×850, person walking in an unfinished/
+under-construction room wearing a hardhat — the clearest on-domain `helmet` examples).
 
-- `scripts/preprocessing/extract_frames.py` — every 5th frame (high movement) / every
-  10th frame (low movement), output named `<session>_frame%06d.jpg`.
-- Annotate in Label Studio (video interpolation) — manual.
-- `scripts/dataset_split/split_by_video.py` — splits by session so no clip straddles
-  train/val/test. **Frames never go through `split_dataset.py`**: adjacent frames are
-  near-duplicates and would leak across splits.
+**Pipeline run (all automated steps, `scripts/preprocessing/`
+`scripts/annotation/`):**
+
+| Step | Script | Result |
+|---|---|---|
+| Extract (every 5th frame, ~6fps) | `extract_mobile_video_frames.py` | 3,546 frames across all 13 clips, 0 failures — `data/metadata/round2_frame_extraction.json` |
+| Thin (per-session sequential phash dedup, min-distance 10) | `thin_video_frames.py` | 3,546 → **508 kept**, motion-adaptive per clip (static clips collapse hard, e.g. `video_10` 387→9; clips with real movement keep more, e.g. `video_7` 191→68) — `data/metadata/round2_frame_selection.json` |
+| Pre-annotate (deployed `ml/models/best.pt`, v3 head-level, conf 0.35 — below the 0.5 deployed operating threshold, favoring recall for a reviewer starting point) | `auto_label_heads.py` | 121 `helmet` boxes, 210 `no_helmet` boxes, 203/508 images with zero detections (expected: many are background frames or exactly the out-of-domain misses this round exists to fix) — `data/metadata/round2_auto_label_report.json` |
+| Label Studio task generation | `yolo_to_label_studio.py` (reused unchanged) | 508 tasks, `data/interim/label_studio/round2_review_tasks.json` |
+
+**Human review:** completed 2026-07-29 in Label Studio, project
+`helmet-review-round2-mobile` (id 6) — 508/508 tasks reviewed, 0 skipped. Exported,
+converted back to YOLO (`data/interim/round2_reviewed_labels/`), QC clean (0 issues, 508
+files, 324 boxes), class balance within target (majority fraction 0.645).
+
+**Split and combine (2026-07-29):** built, then **rebuilt the same day** after review
+found two defects in the first attempt. Both are worth recording, since both were
+invisible in the headline counts:
+
+1. *All mobile helmet data landed in train.* The random session split sent all three
+   hardhat clips (`video_11/12/13`) to train, leaving val and test with **zero**
+   mobile-domain `helmet` examples — so there was no way to measure whether the model
+   learned them, defeating the point of collecting domain-matched data. Fixed by adding
+   `--pin-session NAME=SPLIT` to `split_by_video.py` and pinning `video_1=val`,
+   `video_12=val`, `video_7=test`, `video_13=test`. Every split now has both a hardhat
+   clip and a domestic clip.
+2. *Background images reached 22.3% of train* — roughly 2× the conventional ~10%, and
+   pushing on recall, the metric this project is closest to failing (v3 `no_helmet`
+   recall 0.7909 vs a 0.80 target). Fixed by new
+   `scripts/preprocessing/balance_background_frames.py`, which caps the background share
+   and picks which frames to keep by farthest-point sampling on perceptual hash — so
+   distinct scenes survive and redundant views of the same empty room are what get
+   dropped. Train: 189 → 89 background (22.3% → 11.9%), drops concentrated in
+   `video_8` (55), `video_9` (23), `video_10` (5). val/test left alone deliberately:
+   there, background frames measure the false-alarm rate.
+
+Final **`helmet-dataset-v4`** (`data/processed_v4/`), assembled by
+`scripts/dataset_split/combine_datasets.py`: **1,054 images** (747/144/163
+train/val/test), 1,499 `helmet` / 1,172 `no_helmet` boxes, 117 background (11.1%),
+mobile-domain share 39.0%. `validate_dataset.py` **clean on all three splits**.
+
+Mobile-domain coverage per split (`helmet` / `no_helmet` boxes): train 46/106,
+val 41/27, test 28/76.
+
+> **Read the domain share with care.** 39% of images are mobile-domain, but all 115
+> mobile `helmet` boxes come from three clips in *one room* with ~2–3 people and a single
+> white hardhat. The set is domain-matched for camera/scene/lighting, not for helmet
+> variety or location — the dataset's real ceiling. More hardhat footage (different
+> people, helmets, locations) is the highest-value next collection task. Full detail:
+> `data/metadata/dataset_info_v4.json` → `known_issues`.
+
+**Next:** upload `data/processed_v4/` to Drive and re-run `notebooks/02_training.ipynb`
+(img_size 960, per `configs/training_v3.yaml`), then
+`scripts/evaluation/head_reliance_test.py` (the primary acceptance gate for this
+project, not mAP) and the standard evaluate/promote pair.
 
 ## Edge Cases Covered
 

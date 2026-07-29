@@ -1,0 +1,91 @@
+{
+  "dataset_version": "helmet-dataset-v4",
+  "status": "built",
+  "description": "helmet-dataset-v3 (head-level, 646 SHWD-derived stills) combined with Round 2 mobile-camera-recording frames (13 real handheld clips) -- the first dataset version to include real mobile-domain data. Rebuilt 2026-07-29 after a review of the first v4 build found two defects: (1) the session split had put all three hardhat clips in train, leaving val/test with zero mobile-domain `helmet` examples, and (2) background images reached 22.3% of train. Both are fixed in this build. See .claude/feature-specs/phase1-round2-mobile-videos.md and docs/workflow/dataset_plan.md §Round 2.",
+  "updated": "2026-07-29",
+  "classes": {
+    "0": "helmet",
+    "1": "no_helmet"
+  },
+  "box_definition": "Tight head box: top of helmet/hair to chin/jawline, ear to ear. Shoulders excluded. See docs/workflow/head_annotation_guide.md -- unchanged from v3.",
+  "sources": [
+    {
+      "name": "helmet-dataset-v3 (base, copied with its existing split preserved)",
+      "local_path": "data/processed_v3/",
+      "images_contributed": 643,
+      "note": "646 copied, 3 background stills later removed by background balancing. v3's own train/val/test assignment (inherited from v2) is otherwise untouched."
+    },
+    {
+      "name": "Round 2 mobile-camera recordings",
+      "local_path": "data/raw/videos/ (video_1.mp4-video_13.mp4)",
+      "images_contributed": 411,
+      "note": "508 reviewed frames, 97 surplus background frames removed by background balancing. Two content families: video_1-10 (1080x1920, indoor/domestic, no PPE -- supplies bare-head no_helmet examples and background negatives) and video_11-13 (478x850, hardhat worn in an unfinished room -- the only mobile-domain helmet examples). Pipeline: extract_mobile_video_frames.py (every 5th frame, 3546 extracted) -> thin_video_frames.py (per-session phash sequential dedup, min-distance 10, -> 508 kept) -> auto_label_heads.py (pre-annotated via the deployed v3 model, conf 0.35) -> human review in Label Studio (project helmet-review-round2-mobile, id 6, 508/508 reviewed, 0 skipped) -> label_studio_to_yolo.py --require-all-reviewed."
+    }
+  ],
+  "review": {
+    "tool": "Label Studio",
+    "workflow": "docs/workflow/label_studio_review.md#addendum-round-2-mobile-video-review-2026-07-29",
+    "project": "helmet-review-round2-mobile (id 6)",
+    "export_file": "data/interim/label_studio/round2_review_export.json",
+    "completed": true,
+    "completed_date": "2026-07-29",
+    "tasks_reviewed": 508,
+    "tasks_skipped_unreviewed": 0,
+    "pre_annotations": "ml/models/best.pt (helmet-dataset-v3, deployed) at conf 0.35 -- 121 helmet / 210 no_helmet boxes pre-drawn, 203/508 images with none (reviewer drew from scratch on those)"
+  },
+  "split_policy": "Base (v3) copied wholesale with its own split untouched. Round 2 split by scripts/dataset_split/split_by_video.py (session-based, seed 42 -- never split_dataset.py, since adjacent video frames would leak across splits), with four sessions PINNED via --pin-session to guarantee per-split class coverage: video_1=val, video_12=val, video_7=test, video_13=test. Without pinning, the random session shuffle sent all three hardhat clips (video_11/12/13) to train, leaving val and test with no mobile-domain helmet examples and therefore no way to measure whether the model learned them. Merged by scripts/dataset_split/combine_datasets.py, then background-balanced by scripts/preprocessing/balance_background_frames.py.",
+  "background_balancing": {
+    "applied_to": ["train"],
+    "max_ratio": 0.12,
+    "before": {"background": 189, "ratio": 0.223},
+    "after": {"background": 89, "ratio": 0.119},
+    "dropped": 100,
+    "selection_method": "Farthest-point sampling on perceptual hash -- keeps the most visually distinct background frames and sheds redundant views of the same empty scene. Drops concentrated in the near-empty clips as intended: video_8 (55), video_9 (23), video_10 (5), with the remainder spread thinly across video_2/3/5/6 and 3 SHWD stills.",
+    "rationale": "Background negatives are useful (Ultralytics recommends ~10% to suppress false positives, and v2/v3 were short at 0.9%/2.0%), but excess negatives contribute only negative gradient, depressing confidence and costing recall -- the metric this project is closest to failing (v3 no_helmet recall 0.7909 vs a 0.80 PRD target). val/test background was deliberately left alone: there it measures the false-alarm rate, which matters because a spurious no_helmet box raises a violation event and writes a snapshot.",
+    "report": "data/metadata/v4_background_balance.json"
+  },
+  "qc": {
+    "qc_annotations_round2": "clean -- 0 invalid boxes, 0 degenerate boxes, 0 out-of-range classes, 0 duplicate annotations, 0 malformed lines (508 label files, 324 boxes)",
+    "class_balance_audit": "majority class fraction 0.561, within <=0.65 target",
+    "validate_dataset_per_split": "clean on train/val/test -- 0 corrupted, 0 zero-dimension, 0 missing/orphan labels, 0 duplicate groups. (The first v4 build had 3 near-duplicate groups in train; background balancing removed those redundant frames as a side effect.)"
+  },
+  "counts": {
+    "total_images": 1054,
+    "helmet_boxes": 1499,
+    "no_helmet_boxes": 1172,
+    "background_images": 117,
+    "background_ratio": 0.111,
+    "majority_class_fraction": 0.561,
+    "mobile_domain_share": 0.390,
+    "per_split": {
+      "train": {"images": 747, "helmet_boxes": 1149, "no_helmet_boxes": 878, "background_images": 89},
+      "val": {"images": 144, "helmet_boxes": 202, "no_helmet_boxes": 108, "background_images": 12},
+      "test": {"images": 163, "helmet_boxes": 148, "no_helmet_boxes": 186, "background_images": 16}
+    },
+    "mobile_domain_per_split": {
+      "train": {"helmet_boxes": 46, "no_helmet_boxes": 106, "background_images": 82},
+      "val": {"helmet_boxes": 41, "no_helmet_boxes": 27, "background_images": 11},
+      "test": {"helmet_boxes": 28, "no_helmet_boxes": 76, "background_images": 14}
+    }
+  },
+  "targets_met": {
+    "total_images_1500_3000": false,
+    "class_balance_65_35": true,
+    "background_negatives_5_10_pct": "11.1% -- marginally above the 5-10% band, deliberately: see background_balancing.rationale",
+    "phase2_domain_share_30_40_pct": true
+  },
+  "known_issues": [
+    "Mobile-domain helmet coverage is narrow, and the 39% domain share overstates it. All 115 mobile helmet boxes come from three short clips (video_11/12/13) shot in ONE room with ~2-3 people and what appears to be a single white hardhat. The dataset is domain-matched for scene/camera/lighting, but NOT for helmet variety (colour, type, wear angle) or location. This is the dataset's real ceiling and no amount of resampling fixes it -- more hardhat clips, ideally different people, helmets and locations, is the highest-value next collection task.",
+    "With only three hardhat clips, val and test each rest on a single one (video_12 and video_13 respectively). Mobile-domain helmet metrics from those splits are therefore measured against one clip each and should be read as indicative, not precise.",
+    "Total images (1,054) remains under the 1,500-3,000 spec §6.7 target.",
+    "Two source resolutions are mixed untouched (1080x1920 and 478x850); training runs at a fixed img_size regardless, so no resizing was applied.",
+    "Round 2's own frames are the surviving 411 of 508 reviewed; the 97 dropped background frames remain in data/interim/round2_selected_frames/ and data/interim/round2_reviewed_labels/, so a different balancing ratio can be rebuilt without redoing any review work."
+  ],
+  "next_steps": [
+    "Upload data/processed_v4/ to Google Drive and re-run notebooks/02_training.ipynb with configs/training_v3.yaml-style hyperparameters (img_size 960).",
+    "Re-run scripts/evaluation/head_reliance_test.py against the new checkpoint -- still the primary acceptance gate, not mAP.",
+    "Run scripts/evaluation/evaluate_model.py + promote_model.py for the new round once trained.",
+    "Report mobile-domain metrics separately from SHWD-still metrics when evaluating -- the aggregate number will be dominated by the 643 SHWD stills and can hide poor real-camera performance.",
+    "Collect additional hardhat footage (different people/helmets/locations) to address the narrow-helmet-coverage issue above."
+  ]
+}

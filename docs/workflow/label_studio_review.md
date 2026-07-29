@@ -149,3 +149,31 @@ signal that the review is not finished. It writes `data/processed/` +
 Finally, update `data/metadata/dataset_info.json` (`review.completed: true`, real counts,
 resolved `known_issues`) and `data/README.md` so the dataset version recorded there
 describes what was actually built.
+
+## Addendum — Round 2 mobile-video review (2026-07-29)
+
+Same tool, same steps, three differences from the walkthrough above — see
+`docs/workflow/dataset_plan.md` §Round 2 and
+`.claude/feature-specs/phase1-round2-mobile-videos.md` for the full pipeline that
+produced these tasks:
+
+1. **Document root is `data/interim`, not `data/raw`** — the selected frames live at
+   `data/interim/round2_selected_frames/`, which is *not* a subdirectory of `data/raw`.
+   Set `LABEL_STUDIO_LOCAL_FILES_DOCUMENT_ROOT` to
+   `.../helmet-compliance-detection/data/interim` and point the Local Files storage's
+   absolute path at `.../data/interim/round2_selected_frames` when setting up this
+   project (suggested name: `helmet-review-round2-mobile`).
+2. **Task file:** `data/interim/label_studio/round2_review_tasks.json` (508 tasks).
+   Regenerate with the same `yolo_to_label_studio.py` invocation, substituting
+   `--images data/interim/round2_selected_frames --labels data/interim/round2_auto_labels
+   --document-root data/interim`.
+3. **Pre-annotations already have real classes**, unlike v2's all-`no_helmet` default —
+   they come from `ml/models/best.pt` (the deployed v3 head detector) at conf 0.35, so
+   this pass is correction (fix wrong boxes, add the 203/508 images with zero detections)
+   rather than classification from scratch. Apply `head_annotation_guide.md`'s rules
+   (tight head box; caps/beanies/hoods/bare heads → `no_helmet`), not this doc's §3
+   full-person policy.
+
+After export, use `scripts/dataset_split/split_by_video.py`, **not**
+`split_dataset.py` — these are video frames, and adjacent frames of one clip must stay
+in one split.
