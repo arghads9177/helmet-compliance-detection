@@ -1,0 +1,53 @@
+{
+  "model_name": "helmet-detector",
+  "version": "v4",
+  "status": "final",
+  "task": "object-detection",
+  "architecture": "yolo11n",
+  "base_weights": "/content/drive/MyDrive/Data Science/Computer Vision/helmet_models/v3/best.pt",
+  "training_date": "2026-07-29",
+  "trained_by": "user (Colab T4)",
+  "git_commit": "166aeee1c9cb9df47aeba12f3fd528ba97c7036b",
+  "dataset": {
+    "name": "helmet-dataset-v4",
+    "version": "helmet-dataset-v4",
+    "location": "data/processed_v4/ (see dataset.yaml)",
+    "processed_dir": "data/processed_v4",
+    "num_train_images": 747,
+    "num_val_images": 144,
+    "num_test_images": 163,
+    "classes": [
+      "helmet",
+      "no_helmet"
+    ]
+  },
+  "hyperparameters": {
+    "epochs": 100,
+    "batch_size": 16,
+    "img_size": 960,
+    "lr0": 0.001,
+    "seed": 42,
+    "patience": 20
+  },
+  "metrics": {
+    "eval_set": "helmet-dataset-v4/test",
+    "mAP50": 0.9246762354065673,
+    "mAP50-95": 0.6304822991689907,
+    "helmet_precision": 0.9048458832592364,
+    "helmet_recall": 0.8716216216216216,
+    "no_helmet_precision": 0.9510319238294858,
+    "no_helmet_recall": 0.8353396423453064
+  },
+  "exports": [
+    "ml/models/best.pt",
+    "ml/models/last.pt",
+    "ml/models/best.onnx"
+  ],
+  "notes": "Round 2: helmet-dataset-v4 (v3 + mobile-video Round 2 data, 1,054 images), warm-started from artifacts/checkpoints/v3/best.pt (beat fresh-COCO on mAP50 by a thin 0.0006 margin; COCO had higher recall on both classes -- see comparison in conversation). Head-reliance gate passed (0% class-unchanged, docs/reports/head_reliance_v4.md). First version to clear all three PRD targets: mAP50 0.9247, no_helmet precision 0.9510, no_helmet recall 0.8353 (v3 had missed recall at 0.7909).",
+  "targets_met": {
+    "mAP50 (overall)": true,
+    "no_helmet precision": true,
+    "no_helmet recall": true
+  },
+  "targets_all_met": true
+}
