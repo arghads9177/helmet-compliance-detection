@@ -1,0 +1,25 @@
+<svg
+  [attr.viewBox]="'0 0 ' + width() + ' ' + height()"
+  [attr.width]="width()"
+  [attr.height]="height()"
+  preserveAspectRatio="none"
+  aria-hidden="true"
+>
+  @if (points()) {
+    <defs>
+      <linearGradient [attr.id]="gradientId" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" [attr.stop-color]="color()" stop-opacity="0.35" />
+        <stop offset="100%" [attr.stop-color]="color()" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+    <polygon [attr.points]="areaPoints()" [attr.fill]="'url(#' + gradientId + ')'" />
+    <polyline
+      [attr.points]="points()"
+      fill="none"
+      [attr.stroke]="color()"
+      stroke-width="1.75"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  }
+</svg>

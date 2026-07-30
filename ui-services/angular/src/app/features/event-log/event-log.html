@@ -1,59 +1,85 @@
 <div class="space-y-4">
-  <div class="flex items-center justify-between">
-    <h2 class="text-lg font-semibold text-slate-900">Event Log</h2>
-    <span class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
-      <span class="h-1.5 w-1.5 rounded-full bg-ok-500"></span>
-      Auto-refreshing
-    </span>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <h2 class="text-lg font-semibold text-text">Event Log</h2>
+      <span class="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-text-dim tabular-nums"
+        >{{ events().length }} total</span
+      >
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <app-pill-select label="Type" [options]="typeOptions" [(value)]="typeFilter" />
+      <app-pill-select label="Range" [options]="rangeOptions" [(value)]="timeRangeFilter" />
+      <input
+        type="search"
+        placeholder="Search events…"
+        [value]="searchTerm()"
+        (input)="searchTerm.set($any($event.target).value)"
+        class="rounded-full border border-line bg-surface-2 px-3.5 py-1.5 text-xs text-text placeholder:text-text-mute outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0"
+      />
+    </div>
   </div>
 
-  @if (events().length === 0) {
-    <div
-      class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-slate-400"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-8 w-8">
-        <path
-          d="M9 12h6m-6 4h4m6-13H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
-      <p class="text-sm font-medium">No violations recorded yet</p>
+  @if (filteredEvents().length === 0) {
+    <div class="rounded-2xl border border-line bg-surface-1">
+      <app-empty-state message="No violations recorded yet" />
     </div>
   } @else {
-    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <!-- Table: >=768px. Below that it's replaced by the stacked cards further down, since a
+         6-column table has no reasonable way to shrink onto a phone-width screen. -->
+    <div class="hidden overflow-hidden rounded-2xl border border-line bg-surface-1 md:block">
       <table class="w-full text-sm">
-        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <thead class="sticky top-0 bg-surface-2 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-text-dim">
           <tr>
-            <th class="px-5 py-3">Time</th>
-            <th class="px-5 py-3">Event</th>
-            <th class="px-5 py-3">Detection</th>
-            <th class="px-5 py-3 text-right">Snapshot</th>
+            <th class="w-10 px-4 py-3"></th>
+            <th class="w-16 px-2 py-3">Snapshot</th>
+            <th class="px-3 py-3">Time</th>
+            <th class="px-3 py-3">Event</th>
+            <th class="px-3 py-3">Detections</th>
+            <th class="px-3 py-3 text-right">Action</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
-          @for (event of events(); track event.eventId) {
-            <tr class="transition-colors hover:bg-slate-50">
-              <td class="px-5 py-3 text-slate-600 tabular-nums">
-                {{ event.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }}
+        <tbody class="divide-y divide-line">
+          @for (event of filteredEvents(); track event.eventId) {
+            <tr class="transition-colors duration-150 ease-out hover:bg-surface-2">
+              <td class="px-4 py-3">
+                <span class="block h-2 w-2 rounded-full" [class]="severityDotClasses(event)"></span>
               </td>
-              <td class="px-5 py-3">
-                <span
-                  class="inline-flex items-center rounded-full bg-danger-50 px-2.5 py-0.5 text-xs font-medium text-danger-700"
-                  >{{ event.eventType }}</span
-                >
+              <td class="px-2 py-3">
+                @if (event.snapshot) {
+                  <img
+                    [src]="snapshotUrl(event.eventId)"
+                    alt=""
+                    loading="lazy"
+                    class="h-8 w-12 rounded-md bg-surface-2 object-cover"
+                  />
+                } @else {
+                  <div class="h-8 w-12 rounded-md bg-surface-2"></div>
+                }
               </td>
-              <td class="px-5 py-3 text-slate-500">{{ event.detection.length }} detection(s)</td>
-              <td class="px-5 py-3 text-right">
+              <td class="px-3 py-3 text-text">
+                <div class="tabular-nums">{{ event.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }}</div>
+                <div class="text-xs text-text-dim">{{ event.timestamp | relativeTime }}</div>
+              </td>
+              <td class="px-3 py-3 text-text-dim">{{ event.eventType }}</td>
+              <td class="px-3 py-3">
+                <div class="flex flex-wrap gap-1.5">
+                  @for (summary of detectionSummary(event); track summary.className) {
+                    <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-text-dim"
+                      >{{ summary.className }} ×{{ summary.count }}</span
+                    >
+                  }
+                </div>
+              </td>
+              <td class="px-3 py-3 text-right">
                 @if (event.snapshot) {
                   <button
                     type="button"
-                    class="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-700"
-                    (click)="viewSnapshot(event.eventId)"
+                    class="rounded-full p-1.5 text-text-dim transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
+                    (click)="viewSnapshot(event.eventId, $any($event.currentTarget))"
+                    aria-label="View evidence"
                   >
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-3.5 w-3.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-4 w-4">
                       <path
                         d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
                         stroke="currentColor"
@@ -63,10 +89,9 @@
                       />
                       <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75" />
                     </svg>
-                    View
                   </button>
                 } @else {
-                  <span class="text-slate-300">—</span>
+                  <span class="text-text-mute">—</span>
                 }
               </td>
             </tr>
@@ -74,35 +99,74 @@
         </tbody>
       </table>
     </div>
+
+    <ul class="space-y-3 md:hidden">
+      @for (event of filteredEvents(); track event.eventId) {
+        <li class="rounded-2xl border border-line bg-surface-1 p-4">
+          <div class="flex items-start gap-3">
+            @if (event.snapshot) {
+              <img
+                [src]="snapshotUrl(event.eventId)"
+                alt=""
+                loading="lazy"
+                class="h-14 w-20 shrink-0 rounded-md bg-surface-2 object-cover"
+              />
+            } @else {
+              <div class="h-14 w-20 shrink-0 rounded-md bg-surface-2"></div>
+            }
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="h-2 w-2 shrink-0 rounded-full" [class]="severityDotClasses(event)"></span>
+                <span class="truncate text-sm font-medium text-text">{{ event.eventType }}</span>
+              </div>
+              <div class="mt-1 text-xs text-text-dim">
+                {{ event.timestamp | date: 'yyyy-MM-dd HH:mm:ss' }} · {{ event.timestamp | relativeTime }}
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                @for (summary of detectionSummary(event); track summary.className) {
+                  <span class="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-text-dim"
+                    >{{ summary.className }} ×{{ summary.count }}</span
+                  >
+                }
+              </div>
+            </div>
+
+            @if (event.snapshot) {
+              <button
+                type="button"
+                class="shrink-0 rounded-full p-1.5 text-text-dim transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
+                (click)="viewSnapshot(event.eventId, $any($event.currentTarget))"
+                aria-label="View evidence"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-4 w-4">
+                  <path
+                    d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75" />
+                </svg>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
   }
 </div>
 
-@if (selectedEventId(); as eventId) {
-  <div
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-    (click)="closeSnapshot()"
-  >
-    <div class="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl" (click)="$event.stopPropagation()">
-      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-        <span class="text-sm font-semibold text-slate-900">Snapshot — {{ eventId }}</span>
-        <button
-          type="button"
-          class="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
-          (click)="closeSnapshot()"
-          aria-label="Close"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" class="h-4.5 w-4.5">
-            <path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-          </svg>
-        </button>
-      </div>
-      <div class="flex justify-center bg-slate-950 p-4">
-        <img
-          [src]="snapshotUrl(eventId)"
-          alt="Evidence snapshot for {{ eventId }}"
-          class="max-h-[70vh] max-w-full rounded-lg"
-        />
-      </div>
-    </div>
-  </div>
+@if (selectedEvent(); as event) {
+  <app-event-modal
+    [event]="event"
+    [snapshotUrl]="snapshotUrl(event.eventId)"
+    [modelVersion]="modelVersion()"
+    [hasPrevious]="hasPrevious()"
+    [hasNext]="hasNext()"
+    (close)="closeSnapshot()"
+    (previous)="stepToPrevious()"
+    (next)="stepToNext()"
+  />
 }

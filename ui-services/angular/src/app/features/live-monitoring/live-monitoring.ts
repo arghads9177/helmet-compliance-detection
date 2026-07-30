@@ -1,20 +1,26 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, interval, of, startWith, switchMap } from 'rxjs';
 
 import { ApiService } from '../../core/services/api.service';
+import { MetricsHistoryService } from '../../core/services/metrics-history.service';
 import { StatusResponse } from '../../core/models/status.model';
+import { StatCard } from '../../shared/ui/stat-card/stat-card';
+import { ActivityRail } from './components/activity-rail/activity-rail';
+import { EventTimeline } from './components/event-timeline/event-timeline';
+import { VideoPanel } from './components/video-panel/video-panel';
 
 const STATUS_POLL_INTERVAL_MS = 1000;
 
 @Component({
   selector: 'app-live-monitoring',
-  imports: [DatePipe, DecimalPipe],
+  imports: [StatCard, VideoPanel, ActivityRail, EventTimeline],
+  providers: [MetricsHistoryService],
   templateUrl: './live-monitoring.html',
 })
 export class LiveMonitoring {
   private readonly api = inject(ApiService);
+  readonly metrics = inject(MetricsHistoryService);
 
   readonly streamUrl = this.api.streamUrl();
   readonly status = signal<StatusResponse | null>(null);
@@ -38,6 +44,7 @@ export class LiveMonitoring {
         if (status) {
           this.statusUnreachable.set(false);
           this.status.set(status);
+          this.metrics.record(status);
         }
       });
   }

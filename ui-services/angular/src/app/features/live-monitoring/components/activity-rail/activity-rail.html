@@ -1,0 +1,73 @@
+<div class="flex flex-col gap-4">
+  <app-card title="Latest Activity">
+    <app-pill-select card-actions label="Type" [options]="typeOptions" [(value)]="typeFilter" />
+
+    @if (filteredEvents().length === 0) {
+      <app-empty-state message="No activity recorded" />
+    } @else {
+      <ul class="divide-y divide-line" aria-live="polite">
+        @for (event of filteredEvents(); track event.eventId) {
+          <li
+            class="flex items-center gap-3 border-l-2 py-2.5 pl-2 transition-colors duration-150 ease-out"
+            [class]="rowClasses(event)"
+          >
+            @if (event.snapshot) {
+              <img
+                [src]="snapshotUrl(event.eventId)"
+                alt=""
+                loading="lazy"
+                class="h-8 w-12 shrink-0 rounded-md bg-surface-2 object-cover"
+              />
+            } @else {
+              <div class="h-8 w-12 shrink-0 rounded-md bg-surface-2"></div>
+            }
+
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-medium text-text">{{ eventTitle(event) }}</p>
+              <p class="text-xs text-text-dim">{{ event.timestamp | relativeTime }} · Camera 01</p>
+            </div>
+
+            <span
+              class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
+              [class]="categoryTagClasses(event)"
+              >{{ categoryLabel(event) }}</span
+            >
+          </li>
+        }
+      </ul>
+
+      <a
+        routerLink="/events"
+        class="mt-3 block rounded-lg py-1 text-center text-xs font-medium text-brand-400 transition-colors duration-150 ease-out hover:text-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
+        >View all</a
+      >
+    }
+  </app-card>
+
+  <app-card title="System" padding="sm">
+    <dl class="space-y-2 px-2 pb-1 pt-1 text-sm">
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Model version</dt>
+        <dd class="font-medium text-text">{{ status()?.model_version ?? '—' }}</dd>
+      </div>
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Device</dt>
+        <dd class="font-medium text-text">{{ device() ?? '—' }}</dd>
+      </div>
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Session</dt>
+        <dd class="font-medium tabular-nums text-text">{{ formattedUptime }}</dd>
+      </div>
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Last violation</dt>
+        <dd class="font-medium text-text">
+          @if (status()?.last_violation_time) {
+            {{ status()?.last_violation_time | date: 'HH:mm:ss' }}
+          } @else {
+            None yet
+          }
+        </dd>
+      </div>
+    </dl>
+  </app-card>
+</div>

@@ -1,0 +1,55 @@
+<!-- Full interactive panel: >=1024px only. Below that it collapses to a single summary chip
+     (see the sibling block below) since there isn't room for a floating detail panel. -->
+<div
+  class="absolute right-3 top-3 hidden w-48 rounded-xl border border-line-strong bg-surface-3/80 p-3 text-xs text-text backdrop-blur lg:block"
+>
+  <button
+    type="button"
+    class="flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-[0.08em] text-text-dim transition-colors duration-150 ease-out hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-3"
+    [attr.aria-expanded]="!collapsed()"
+    (click)="toggle()"
+  >
+    Detection
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      class="h-3.5 w-3.5 transition-transform duration-150 ease-out"
+      [class.rotate-180]="collapsed()"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </button>
+
+  @if (!collapsed()) {
+    <dl class="mt-2.5 space-y-1.5">
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Persons</dt>
+        <dd class="font-semibold tabular-nums">{{ personCount() }}</dd>
+      </div>
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">Helmet</dt>
+        <dd class="font-semibold tabular-nums text-ok-400">{{ helmetCount() }}</dd>
+      </div>
+      <div class="flex items-center justify-between">
+        <dt class="text-text-dim">No Helmet</dt>
+        <dd class="font-semibold tabular-nums text-danger-400">{{ noHelmetCount() }}</dd>
+      </div>
+      <div class="flex items-center justify-between border-t border-line pt-1.5">
+        <dt class="text-text-dim">State</dt>
+        <dd class="font-semibold">{{ complianceState() }}</dd>
+      </div>
+    </dl>
+  }
+</div>
+
+<div
+  class="absolute right-3 top-3 flex items-center gap-2 rounded-full border border-line-strong bg-surface-3/80 px-3 py-1.5 text-xs text-text backdrop-blur lg:hidden"
+>
+  <span class="tabular-nums" [attr.aria-label]="personCount() + ' persons'">{{ personCount() }}p</span>
+  <span class="tabular-nums text-ok-400" [attr.aria-label]="helmetCount() + ' helmets'">{{ helmetCount() }}h</span>
+  <span class="tabular-nums text-danger-400" [attr.aria-label]="noHelmetCount() + ' no helmet'"
+    >{{ noHelmetCount() }}nh</span
+  >
+</div>

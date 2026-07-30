@@ -3,21 +3,52 @@
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  /* Brand: a single restrained blue accent, used sparingly for actions/links/focus. */
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
+  /* Surface + text ramp: neutral cool slate, deliberately not tinted toward a brand hue so it
+     doesn't compete with red/green compliance semantics. */
+  --color-surface-0: #0b0f14;
+  --color-surface-1: #121821;
+  --color-surface-2: #1a2230;
+  --color-surface-3: #232c3b;
+  --color-line: #212b3a;
+  --color-line-strong: #2e3a4d;
+  --color-text: #e6edf6;
+  --color-text-dim: #93a1b5;
+  --color-text-mute: #63718a;
 
-  /* Compliance semantics: green = compliant/ok, red = violation. Reserved for status only. */
-  --color-ok-50: #f0fdf4;
+  /* Brand: a single restrained cyan-blue accent for actions/links/focus/LIVE. */
+  --color-brand-400: #38bdf8;
+  --color-brand-500: #0ea5e9;
+  --color-brand-600: #0284c7;
+
+  /* Compliance semantics: green = compliant, amber = grace period/degraded, red = violation.
+     Reserved for status only -- do not use for decoration. */
+  --color-ok-400: #4ade80;
   --color-ok-500: #22c55e;
   --color-ok-600: #16a34a;
-  --color-danger-50: #fef2f2;
+  --color-warn-400: #fbbf24;
+  --color-warn-500: #f59e0b;
+  --color-danger-400: #f87171;
   --color-danger-500: #ef4444;
   --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+
+  /* Chart accents -- sparklines/series only, never status. */
+  --color-chart-1: #22d3ee;
+  --color-chart-2: #a78bfa;
+  --color-chart-3: #f472b6;
+
+  --animate-pulse-glow: pulse-glow 2s ease-in-out infinite;
+
+  @keyframes pulse-glow {
+    0%,
+    100% {
+      box-shadow: 0 0 0 1px var(--color-danger-500);
+    }
+    50% {
+      box-shadow:
+        0 0 0 1px var(--color-danger-500),
+        0 0 24px 2px color-mix(in srgb, var(--color-danger-500) 45%, transparent);
+    }
+  }
 }
 
 @layer base {
@@ -29,5 +60,17 @@
   body {
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
+    background-color: var(--color-surface-0);
+    color: var(--color-text);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }

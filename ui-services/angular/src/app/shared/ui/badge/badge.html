@@ -1,0 +1,14 @@
+<span
+  class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium"
+  [class]="variantClasses()"
+>
+  <span class="relative flex h-1.5 w-1.5 shrink-0" aria-hidden="true">
+    @if (variant() === 'live') {
+      <span
+        class="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-400 opacity-75"
+      ></span>
+    }
+    <span class="relative inline-flex h-1.5 w-1.5 rounded-full" [class]="dotClasses()"></span>
+  </span>
+  <ng-content />
+</span>

@@ -1,0 +1,74 @@
+<div
+  class="overflow-hidden rounded-2xl border border-line bg-surface-1"
+  [class.animate-pulse-glow]="isViolationActive()"
+>
+  <div class="flex items-center gap-3 border-b border-line px-4 py-2.5 text-sm text-text-dim">
+    <span class="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-text"
+      >Camera 01 · Site Feed</span
+    >
+    <app-badge variant="live">LIVE</app-badge>
+    <span class="flex items-center gap-1.5">
+      <span
+        class="h-2 w-2 rounded-full"
+        [class.bg-ok-500]="status()?.camera_connected"
+        [class.bg-danger-500]="!status()?.camera_connected"
+      ></span>
+      {{ status()?.camera_connected ? 'Connected' : 'Disconnected' }}
+    </span>
+    <span class="ml-auto font-medium tabular-nums">{{ (status()?.fps ?? 0) | number: '1.0-1' }} FPS</span>
+    @if (statusUnreachable()) {
+      <span class="rounded-full bg-danger-500/15 px-2 py-0.5 text-xs font-medium text-danger-400"
+        >API unreachable</span
+      >
+    }
+  </div>
+
+  <div class="relative aspect-video bg-black">
+    <img [src]="streamUrl()" alt="Live annotated camera feed" class="h-full w-full object-contain" />
+
+    <app-detection-overlay
+      [personCount]="status()?.person_count ?? 0"
+      [helmetCount]="status()?.helmet_count ?? 0"
+      [noHelmetCount]="status()?.no_helmet_count ?? 0"
+      [complianceState]="status()?.compliance_state ?? '—'"
+    />
+
+    <div
+      class="absolute bottom-3 left-3 rounded-full px-3 py-1.5 text-xs font-semibold backdrop-blur"
+      [class]="stateChipClasses()"
+    >
+      @switch (cameraDisplayState()) {
+        @case ('no_person') {
+          No Person Detected
+        }
+        @case ('compliant') {
+          Helmet Detected
+        }
+        @case ('violation') {
+          No Helmet Detected
+        }
+      }
+    </div>
+
+    @if (isViolationActive()) {
+      <div
+        class="absolute inset-x-0 bottom-0 flex items-center gap-2 bg-danger-600/90 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur"
+        role="alert"
+      >
+        <span class="relative flex h-2 w-2 shrink-0">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75"></span>
+          <span class="relative inline-flex h-2 w-2 rounded-full bg-white"></span>
+        </span>
+        <span>Helmet Violation Detected</span>
+        @if (status()?.last_violation_time) {
+          <span class="font-normal text-white/80">{{ status()?.last_violation_time | date: 'HH:mm:ss' }}</span>
+        }
+        <a
+          routerLink="/events"
+          class="ml-auto rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white transition-colors duration-150 ease-out hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-danger-600"
+          >View evidence</a
+        >
+      </div>
+    }
+  </div>
+</div>

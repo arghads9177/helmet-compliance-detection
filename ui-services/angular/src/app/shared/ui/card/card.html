@@ -1,0 +1,15 @@
+<div
+  class="rounded-2xl border border-line bg-surface-1"
+  [class.p-5]="padding() === 'md'"
+  [class.p-3]="padding() === 'sm'"
+>
+  @if (title()) {
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h2 class="text-sm font-semibold text-text">{{ title() }}</h2>
+      <div class="flex items-center gap-2">
+        <ng-content select="[card-actions]" />
+      </div>
+    </div>
+  }
+  <ng-content />
+</div>

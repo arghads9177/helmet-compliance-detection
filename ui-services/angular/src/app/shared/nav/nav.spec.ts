@@ -1,20 +1,34 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
 import { Nav } from './nav';
 
 describe('Nav', () => {
+  let httpMock: HttpTestingController;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Nav],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
   });
 
-  it('renders links to both pages', () => {
+  afterEach(() => httpMock.verify());
+
+  it('renders routerLinks to both pages', () => {
     const fixture = TestBed.createComponent(Nav);
     fixture.detectChanges();
-    const links = fixture.nativeElement.querySelectorAll('a');
+    httpMock.expectOne(() => true).flush({
+      status: 'ok',
+      model_loaded: true,
+      model_version: 'round1',
+      device: 'cpu',
+    });
+
+    const links = fixture.nativeElement.querySelectorAll('a[routerLink]');
     expect(links.length).toBe(2);
     expect(links[0].textContent).toContain('Live Monitoring');
     expect(links[1].textContent).toContain('Event Log');

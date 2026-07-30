@@ -1,0 +1,29 @@
+<div
+  class="rounded-2xl border border-line bg-surface-1 p-5 transition-shadow duration-150 ease-out"
+  [class]="glowClass()"
+>
+  <div class="flex items-center gap-2 text-text-dim">
+    <ng-content select="[stat-icon]" />
+    <span class="text-[11px] font-semibold uppercase tracking-[0.08em]">{{ label() }}</span>
+  </div>
+
+  <div class="mt-2 flex items-end justify-between gap-3">
+    <p class="text-3xl font-semibold tabular-nums text-text">{{ value() }}</p>
+    <app-sparkline [values]="sparklineValues()" [color]="accentColor()" />
+  </div>
+
+  @if (delta() !== null) {
+    <div
+      class="mt-2 flex items-center gap-1 text-xs font-medium tabular-nums"
+      [class.text-ok-400]="deltaIsGood() === true"
+      [class.text-danger-400]="deltaIsGood() === false"
+      [class.text-text-dim]="deltaIsGood() === null"
+    >
+      <span aria-hidden="true">{{
+        deltaDirection() === 'up' ? '▲' : deltaDirection() === 'down' ? '▼' : '–'
+      }}</span>
+      <span>{{ deltaMagnitude() }}</span>
+      <span class="text-text-dim">{{ deltaLabel() }}</span>
+    </div>
+  }
+</div>
