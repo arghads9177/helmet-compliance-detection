@@ -20,14 +20,12 @@ for path in (str(REPO_ROOT), str(API_SERVICES_DIR)):
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from app.routes import events, health, status, stream  # noqa: E402
+from app.routes import camera, events, health, status, stream  # noqa: E402
+from app.services.camera_manager import CameraManager  # noqa: E402
 from app.services.event_store import EventStore  # noqa: E402
-from app.services.inference_worker import InferenceWorker  # noqa: E402
 from app.services.live_state import LiveState  # noqa: E402
 from app.services.model_info import read_promoted_model_metadata  # noqa: E402
 from app.utils.config import settings  # noqa: E402
-from ml.inference.predictor import Predictor  # noqa: E402
-from ml.postprocessing.compliance_state import ComplianceStateMachine  # noqa: E402
 from scripts.utilities.config import load_config  # noqa: E402
 from scripts.utilities.logging_setup import setup_logging  # noqa: E402
 
@@ -48,29 +46,20 @@ async def lifespan(app: FastAPI):
     app.state.model_version = metadata["version"] if metadata else "unknown"
     app.state.live_state.model_version = app.state.model_version
 
-    worker = None
+    app.state.camera_manager = CameraManager(
+        inference_cfg=inference_cfg,
+        api_cfg=api_cfg,
+        live_state=app.state.live_state,
+        event_store=app.state.event_store,
+        evidence_dir=REPO_ROOT / api_cfg["snapshot_dir"],
+        model_loaded=app.state.model_loaded,
+    )
     if settings.camera_url and app.state.model_loaded:
-        predictor = Predictor.from_config(inference_cfg)
-        state_machine = ComplianceStateMachine(
-            grace_frames=inference_cfg["violation_grace_frames"],
-            cooldown_seconds=inference_cfg["alert_cooldown_seconds"],
-        )
-        worker = InferenceWorker(
-            camera_source=settings.camera_url,
-            predictor=predictor,
-            state_machine=state_machine,
-            live_state=app.state.live_state,
-            event_store=app.state.event_store,
-            evidence_dir=REPO_ROOT / api_cfg["snapshot_dir"],
-            retry_backoff_seconds=api_cfg["camera_retry_backoff_seconds"],
-            max_retries=api_cfg["camera_max_retries"],
-        )
-        worker.start()
+        app.state.camera_manager.connect(settings.camera_url)
 
     yield
 
-    if worker is not None:
-        worker.stop()
+    app.state.camera_manager.disconnect()
     app.state.event_store.close()
 
 
@@ -85,6 +74,7 @@ app.include_router(status.router)
 app.include_router(events.router)
 app.include_router(health.router)
 app.include_router(stream.router)
+app.include_router(camera.router)
 
 
 if __name__ == "__main__":

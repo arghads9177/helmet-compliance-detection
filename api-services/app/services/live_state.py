@@ -13,6 +13,7 @@ from datetime import datetime
 @dataclass
 class LiveState:
     camera_connected: bool = False
+    camera_url: str | None = None
     fps: float = 0.0
     compliance_state: str = "NO_VIOLATION"
     person_count: int = 0
@@ -28,6 +29,7 @@ class LiveState:
         with self._lock:
             return {
                 "camera_connected": self.camera_connected,
+                "camera_url": self.camera_url,
                 "fps": self.fps,
                 "compliance_state": self.compliance_state,
                 "person_count": self.person_count,
@@ -67,4 +69,13 @@ class LiveState:
 
     def set_disconnected(self) -> None:
         with self._lock:
+            self.camera_connected = False
+
+    def set_camera_url(self, camera_url: str | None) -> None:
+        """Called by CameraManager on connect (new URL, before we know if it succeeds)
+        and disconnect (None). Resets camera_connected in the same lock acquisition so a
+        stale True from a previous connection is never misread as "already connected"
+        for the new target."""
+        with self._lock:
+            self.camera_url = camera_url
             self.camera_connected = False

@@ -117,6 +117,9 @@ class InferenceWorker:
         if self._thread is not None:
             self._thread.join(timeout=5)
 
+    def is_alive(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
     def _run(self) -> None:
         retries = 0
         while not self._stop_event.is_set():

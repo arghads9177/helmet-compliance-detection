@@ -1,5 +1,6 @@
 export interface StatusResponse {
   camera_connected: boolean;
+  camera_url: string | null;
   fps: number;
   compliance_state: string;
   person_count: number;

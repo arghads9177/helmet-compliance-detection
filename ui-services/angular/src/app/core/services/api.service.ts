@@ -3,6 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { CameraConnectResponse, CameraDisconnectResponse } from '../models/camera.model';
 import { EventListResponse, EventRecord } from '../models/event.model';
 import { HealthResponse } from '../models/health.model';
 import { StatusResponse } from '../models/status.model';
@@ -36,5 +37,15 @@ export class ApiService {
 
   getHealth(): Observable<HealthResponse> {
     return this.http.get<HealthResponse>(`${this.baseUrl}/api/health`);
+  }
+
+  connectCamera(cameraUrl: string): Observable<CameraConnectResponse> {
+    return this.http.post<CameraConnectResponse>(`${this.baseUrl}/api/camera/connect`, {
+      camera_url: cameraUrl,
+    });
+  }
+
+  disconnectCamera(): Observable<CameraDisconnectResponse> {
+    return this.http.post<CameraDisconnectResponse>(`${this.baseUrl}/api/camera/disconnect`, {});
   }
 }

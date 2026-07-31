@@ -6,6 +6,7 @@ import { StatusResponse } from '../models/status.model';
 function statusWith(overrides: Partial<StatusResponse>): StatusResponse {
   return {
     camera_connected: true,
+    camera_url: 'http://example.test/video',
     fps: 12,
     compliance_state: 'NO_VIOLATION',
     person_count: 0,

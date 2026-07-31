@@ -32,5 +32,6 @@ def test_status_defaults_before_any_frame(client):
     assert response.status_code == 200
     body = response.json()
     assert body["camera_connected"] is False
+    assert body["camera_url"] is None
     assert body["total_violations"] == 0
     assert body["last_violation_time"] is None

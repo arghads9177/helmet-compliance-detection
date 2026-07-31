@@ -157,9 +157,9 @@ def test_concurrent_status_reads_during_frame_writes_do_not_corrupt_state(tmp_pa
             try:
                 snapshot = live_state.snapshot()
                 assert set(snapshot) == {
-                    "camera_connected", "fps", "compliance_state", "person_count",
-                    "helmet_count", "no_helmet_count", "total_violations",
-                    "last_violation_time", "model_version",
+                    "camera_connected", "camera_url", "fps", "compliance_state",
+                    "person_count", "helmet_count", "no_helmet_count",
+                    "total_violations", "last_violation_time", "model_version",
                 }
             except Exception as exc:  # pragma: no cover - failure path
                 errors.append(exc)

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 
 import { StatusResponse } from '../../../../core/models/status.model';
 import { Badge } from '../../../../shared/ui/badge/badge';
+import { CameraSettings } from '../camera-settings/camera-settings';
 import { DetectionOverlay } from '../detection-overlay/detection-overlay';
 
 export type CameraDisplayState = 'no_person' | 'compliant' | 'violation';
@@ -16,7 +17,7 @@ const STATE_CHIP_CLASSES: Record<CameraDisplayState, string> = {
 
 @Component({
   selector: 'app-video-panel',
-  imports: [DatePipe, DecimalPipe, RouterLink, Badge, DetectionOverlay],
+  imports: [DatePipe, DecimalPipe, RouterLink, Badge, DetectionOverlay, CameraSettings],
   templateUrl: './video-panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

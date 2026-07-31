@@ -28,6 +28,7 @@ describe('ApiService', () => {
     expect(req.request.method).toBe('GET');
     req.flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 15,
       compliance_state: 'NO_VIOLATION',
       person_count: 2,
@@ -60,5 +61,30 @@ describe('ApiService', () => {
 
   it('builds the MJPEG stream URL', () => {
     expect(service.streamUrl()).toBe(`${environment.apiBaseUrl}/api/stream`);
+  });
+
+  it('POSTs a camera_url body to /api/camera/connect', () => {
+    service.connectCamera('http://192.168.1.10:8080/video').subscribe((response) => {
+      expect(response.camera_connected).toBe(true);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/camera/connect`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({ camera_url: 'http://192.168.1.10:8080/video' });
+    req.flush({
+      camera_url: 'http://192.168.1.10:8080/video',
+      camera_connected: true,
+      message: 'Connected',
+    });
+  });
+
+  it('POSTs to /api/camera/disconnect', () => {
+    service.disconnectCamera().subscribe((response) => {
+      expect(response.camera_connected).toBe(false);
+    });
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/camera/disconnect`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ camera_connected: false, message: 'Disconnected' });
   });
 });

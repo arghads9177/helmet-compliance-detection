@@ -5,6 +5,7 @@ from pydantic import BaseModel
 
 class StatusResponse(BaseModel):
     camera_connected: bool
+    camera_url: str | None
     fps: float
     compliance_state: str
     person_count: int

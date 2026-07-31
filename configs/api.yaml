@@ -18,3 +18,9 @@ snapshot_dir: outputs/inference/images
 # LiveState.camera_connected is set False.
 camera_retry_backoff_seconds: 2.0
 camera_max_retries: 5
+
+# Live camera source control: bounded wait for the worker's first frame before the
+# POST /api/camera/connect response returns, so the UI's Connect button gets a
+# definitive answer instead of guessing from the next 1Hz status poll.
+camera_connect_wait_seconds: 5.0
+camera_connect_poll_seconds: 0.25

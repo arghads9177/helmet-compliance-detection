@@ -43,6 +43,7 @@ describe('LiveMonitoring', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 12,
       compliance_state: 'NO_VIOLATION',
       person_count: 1,
@@ -65,6 +66,7 @@ describe('LiveMonitoring', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 12,
       compliance_state: 'VIOLATION_ACTIVE',
       person_count: 1,
@@ -84,6 +86,7 @@ describe('LiveMonitoring', () => {
     tick(1000);
     httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 12,
       compliance_state: 'VIOLATION_ACTIVE',
       person_count: 1,
@@ -101,6 +104,7 @@ describe('LiveMonitoring', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 12,
       compliance_state: 'NO_VIOLATION',
       person_count: 0,
@@ -122,6 +126,7 @@ describe('LiveMonitoring', () => {
     fixture.detectChanges();
     httpMock.expectOne(`${environment.apiBaseUrl}/api/status`).flush({
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 12,
       compliance_state: 'NO_VIOLATION',
       person_count: 1,

@@ -68,6 +68,7 @@ describe('ActivityRail', () => {
     fixture.detectChanges();
     fixture.componentRef.setInput('status', {
       camera_connected: true,
+      camera_url: 'http://example.test/video',
       fps: 10,
       compliance_state: 'NO_VIOLATION',
       person_count: 0,

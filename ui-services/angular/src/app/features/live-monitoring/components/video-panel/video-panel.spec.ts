@@ -1,3 +1,5 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 
@@ -7,6 +9,7 @@ import { StatusResponse } from '../../../../core/models/status.model';
 function statusWith(overrides: Partial<StatusResponse>): StatusResponse {
   return {
     camera_connected: true,
+    camera_url: 'http://example.test/video',
     fps: 12,
     compliance_state: 'NO_VIOLATION',
     person_count: 0,
@@ -20,11 +23,27 @@ function statusWith(overrides: Partial<StatusResponse>): StatusResponse {
 }
 
 describe('VideoPanel', () => {
+  let httpMock: HttpTestingController;
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [VideoPanel],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpMock.verify());
+
+  it('renders the camera source settings gear button', () => {
+    const fixture = TestBed.createComponent(VideoPanel);
+    fixture.componentRef.setInput('streamUrl', 'http://example.test/api/stream');
+    fixture.componentRef.setInput('cameraDisplayState', 'no_person');
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[aria-label="Camera source settings"]'),
+    ).toBeTruthy();
   });
 
   it('points the feed image at the given stream URL with the expected alt text', () => {
