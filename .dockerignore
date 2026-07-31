@@ -1,0 +1,29 @@
+# Keeps the docker-compose build context (repo root, see docker/docker-compose.yml)
+# small and fast -- none of this is needed inside either image.
+.git/
+.venv/
+node_modules/
+dist/
+.angular/
+data/
+outputs/
+notebooks/
+docs/
+.claude/
+tests/
+ml/tests/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Only artifacts/experiment_results/ is COPYd into docker/Dockerfile.api (the promoted
+# model's metadata.json) -- checkpoints/exported_models/pretrained are large per-run
+# archives never read at runtime, no reason to ship them into the build context.
+artifacts/checkpoints/
+artifacts/exported_models/
+artifacts/pretrained/
+
+# ml/models/* IS needed (COPYd into docker/Dockerfile.api) -- do not ignore it here even
+# though it's gitignored; docker-compose.yml also bind-mounts it read-only at runtime so
+# a model can be re-promoted without an image rebuild.

@@ -7,14 +7,23 @@ services:
       - ../api-services/config/.env
     ports:
       - "8000:8000"
+    volumes:
+      # Bind-mounted read-only so re-promoting a model on the host (`promote_model.py`)
+      # takes effect on the next container restart without an image rebuild -- ml/models/
+      # is a build artifact, not something that belongs baked into an image layer per
+      # promotion (see SKILL.md Model Management).
+      - ../ml/models:/app/ml/models:ro
+      - ../artifacts/experiment_results:/app/artifacts/experiment_results:ro
+      # Read-write: the event DB and evidence snapshots this service writes at runtime
+      # must survive `docker compose down`/be inspectable from the host, same as the
+      # non-Docker local deployment's outputs/ directory.
+      - ../outputs:/app/outputs
 
   ui:
     build:
       context: ..
       dockerfile: docker/Dockerfile.ui
-    env_file:
-      - ../ui-services/config/.env
     ports:
-      - "8501:8501"
+      - "4200:80"
     depends_on:
       - api

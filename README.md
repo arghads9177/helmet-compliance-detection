@@ -24,6 +24,53 @@ definition and design, and `docs/implementation-plan.md` for the phase-by-phase 
 | Frontend | Angular 20 |
 | Env/dependency management | `uv` |
 
+## Installation & Usage
+
+Full step-by-step guide (fresh clone through a live camera demo): `docs/deployment/local.md`.
+Quick version:
+
+```bash
+uv sync                                              # Python env (repo root)
+uv run python -m scripts.evaluation.promote_model --version v4 --status final   # model + OpenVINO export
+cp api-services/config/.env.example api-services/config/.env
+cd ui-services/angular && npm install && cd ../..
+```
+
+Run everything with one command:
+
+```bash
+deployment/local/start.sh   # api-services on :8000, ui-services/angular on :4200
+deployment/local/stop.sh    # tears both down
+```
+
+Then open `http://localhost:4200`, use the gear icon on the Live Monitoring video panel
+to connect a camera (e.g. a mobile IP-Webcam MJPEG URL), and watch violations land in
+the Event Log. `GET http://localhost:8000/api/health` reports model load state and
+version; interactive API docs at `/docs`.
+
+Prefer containers? `docker compose -f docker/docker-compose.yml up -d --build` /
+`docker compose -f docker/docker-compose.yml down`
+starts and stops the same two services — a stretch goal (Docker/Kubernetes is out of
+this POC's required scope per the PRD), but built, tested, and documented in
+`docs/deployment/docker.md`.
+
+## POC Deliverables Checklist
+
+All six required deliverables exist — see `docs/implementation-plan.md` for the
+phase-by-phase history behind each:
+
+- [x] Trained model — `ml/models/best.pt` (+ `ml/models/best_openvino_model/`), promoted
+      `v4`, `status: final`, clears every PRD §2 target
+- [x] REST API — 8 endpoints (status/events/health/stream/camera connect-disconnect),
+      run live against a real mobile camera for a full week
+- [x] Angular dashboard — Live Monitoring + Event Log, live camera source control
+- [x] Live camera demo — end to end, real IP-Webcam stream, real violation events with
+      evidence snapshots
+- [x] Documentation — this README, `docs/requirements/PRD.md`, `docs/architecture/TDD.md`,
+      `docs/deployment/local.md`
+- [x] Accuracy report — `docs/reports/testing_v4.md` (consolidated), metrics vs the PRD §2
+      success criteria
+
 ## Known Limitations (POC Scope)
 
 Single camera stream only, no person tracking, no PPE detection beyond helmets, no user

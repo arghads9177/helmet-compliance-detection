@@ -1,12 +1,24 @@
-FROM python:3.11-slim
+# Build context is the repo root (see docker-compose.yml's `context: ..`).
+FROM node:20-alpine AS build
 
 WORKDIR /app
+COPY ui-services/angular/package.json ui-services/angular/package-lock.json ui-services/angular/.npmrc ./
+RUN npm ci
+COPY ui-services/angular/ .
+# Not `ng build`/`npx ng build` -- .npmrc's bin-links=false (needed for this repo's
+# exFAT-mounted checkouts, see the root README) means npm never creates the
+# node_modules/.bin symlink those resolve through; invoke the CLI's JS entrypoint
+# directly instead, same workaround already used by deployment/local/start.sh.
+RUN node node_modules/@angular/cli/bin/ng.js build
 
-COPY ui-services/streamlit/requirements.txt requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+# environment.ts hardcodes apiBaseUrl: 'http://localhost:8000' (baked in at the build
+# step above, not read at container runtime) -- this works because docker-compose.yml
+# publishes the api container's port 8000 straight to the host, so the browser reaches
+# it the same way it would a non-Docker local deployment. There is deliberately no
+# second environment/proxy for Docker: same single-target assumption as the rest of
+# this POC (see environment.ts's own comment).
+FROM nginx:alpine
+COPY --from=build /app/dist/dashboard/browser /usr/share/nginx/html
+COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 
-COPY ui-services/streamlit/ .
-COPY ui-services/config/ config/
-
-EXPOSE 8501
-CMD ["streamlit", "run", "app.py", "--server.address=0.0.0.0"]
+EXPOSE 80

@@ -1,17 +1,40 @@
+# Build context is the repo root (see docker-compose.yml's `context: ..`), since this
+# service needs siblings of api-services/ that main.py imports at runtime: ml/ (the
+# Predictor + the promoted model), configs/ (YAML config, incl. configs/logging.yaml),
+# scripts/utilities/ (shared config/logging-setup helpers), and
+# artifacts/experiment_results/ (the promoted model's metadata.json, read by
+# app/services/model_info.py for /api/health).
 FROM python:3.11-slim
-
-WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
 
-COPY api-services/requirements.txt requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+WORKDIR /app
 
+COPY api-services/requirements.txt api-services/requirements.txt
+# `uv export`'s output always leads with `-e .` (this project installed editable) --
+# meaningless in an image where the code is COPYd in directly rather than pip-installed,
+# and unresolvable anyway since it has no single file to hash. Strip just that line;
+# never hand-edit the exported requirements.txt itself (see SKILL.md/CLAUDE.md).
+RUN grep -v '^-e \.$' api-services/requirements.txt > /tmp/requirements.filtered.txt \
+    && pip install --no-cache-dir --timeout 120 --retries 5 -r /tmp/requirements.filtered.txt
+
+# ml/models/ is gitignored but must exist on the host before `docker compose build`
+# (`uv run python -m scripts.evaluation.promote_model --version <N> --status final`) --
+# same prerequisite as the non-Docker local deployment, see docs/deployment/docker.md.
+# docker-compose.yml also bind-mounts it read-only at runtime, so a re-promoted model
+# doesn't need an image rebuild -- this COPY only makes `docker build` usable standalone.
 COPY ml/ ml/
 COPY configs/ configs/
-COPY api-services/ .
+COPY scripts/ scripts/
+COPY artifacts/experiment_results/ artifacts/experiment_results/
+COPY api-services/ api-services/
 
-ENV PYTHONPATH=/app
+# main.py resolves REPO_ROOT as its own parent directory's parent (matching the
+# non-Docker repo layout, api-services/main.py one level under the repo root) -- WORKDIR
+# must be api-services/ so `config/.env`'s relative path in app/utils/config.py resolves
+# to /app/api-services/config/.env, exactly as it does outside Docker.
+WORKDIR /app/api-services
+
 EXPOSE 8000
-CMD ["python", "main.py"]
+CMD ["python", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
