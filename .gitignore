@@ -171,6 +171,7 @@ data/processed_v3/
 ml/models/*.pt
 ml/models/*.onnx
 ml/models/*.engine
+ml/models/best_openvino_model/
 !ml/models/.gitkeep
 
 # Artifacts — historical run archive; metadata JSON IS committed

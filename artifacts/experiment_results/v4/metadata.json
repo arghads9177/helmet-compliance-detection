@@ -41,7 +41,8 @@
   "exports": [
     "ml/models/best.pt",
     "ml/models/last.pt",
-    "ml/models/best.onnx"
+    "ml/models/best.onnx",
+    "ml/models/best_openvino_model"
   ],
   "notes": "Round 2: helmet-dataset-v4 (v3 + mobile-video Round 2 data, 1,054 images), warm-started from artifacts/checkpoints/v3/best.pt (beat fresh-COCO on mAP50 by a thin 0.0006 margin; COCO had higher recall on both classes -- see comparison in conversation). Head-reliance gate passed (0% class-unchanged, docs/reports/head_reliance_v4.md). First version to clear all three PRD targets: mAP50 0.9247, no_helmet precision 0.9510, no_helmet recall 0.8353 (v3 had missed recall at 0.7909).",
   "targets_met": {

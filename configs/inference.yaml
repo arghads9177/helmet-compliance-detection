@@ -1,7 +1,15 @@
 # Inference-time model config. Read by ml/inference/ and by api-services via ml.inference.
 # The model file itself is the "currently blessed" model in ml/models/ — gitignored.
 
-model_weights: ml/models/best.pt
+# OpenVINO IR, not best.pt -- same weights, FP32, no quantization (bit-identical
+# detections to the .pt checkpoint), but ~3x faster forward pass on this CPU-only dev
+# machine (measured: PyTorch eager ~586ms/frame vs OpenVINO ~170-200ms/frame at the same
+# img_size/conf/iou below, i.e. ~1.7 FPS -> ~5-6 FPS). PyTorch eager mode on CPU doesn't
+# use this Intel chip's vectorized kernels the way OpenVINO's graph compiler does; the
+# gap is purely a runtime-format difference, not a model/accuracy change. Regenerated
+# automatically by scripts/evaluation/promote_model.py every time best.pt is promoted
+# (see export_openvino() there) -- never edit ml/models/best_openvino_model/ by hand.
+model_weights: ml/models/best_openvino_model
 # 640, not 480 -- raised back for helmet-dataset-v3 (head-level re-annotation, promoted
 # 2026-07-28). v3's boxes are head-sized, much smaller than v2's full-person boxes, so
 # the v2-era 480 tuning stopped clearing the PRD §2 no_helmet-recall target once the
@@ -9,11 +17,12 @@ model_weights: ml/models/best.pt
 # at conf=0.5 gave no_helmet recall 0.673 (480, fails), 0.800 (640, meets), 0.800 (960,
 # meets but no better and ~2.3x slower than 640) -- see
 # docs/reports/accuracy_validation_v3.md. 640 is the clear pick: it meets target and
-# costs less than training-resolution 960 for the same result. ~586ms/frame (~1.7 FPS) on
-# this CPU-only dev machine, same ballpark as Round 1's original 640 measurement, well
-# under the <1000ms spec §14 budget. Re-run scripts/evaluation/validate_deployed_accuracy.py
-# --version <N> after changing this for a future version -- the right img_size depends on
-# that version's box sizes, not a fixed constant.
+# costs less than training-resolution 960 for the same result. Re-run
+# scripts/evaluation/validate_deployed_accuracy.py --version <N> after changing this for
+# a future version -- the right img_size depends on that version's box sizes, not a fixed
+# constant. NOTE: the OpenVINO export above is baked to this exact img_size (static
+# shape, for speed) -- changing img_size here requires re-promoting (or manually
+# re-running export_openvino()) so the exported IR's input shape matches.
 img_size: 640
 # 0.5, not the training/validation-time 0.35: the round1 model was trained on a different
 # image domain (see docs/reports gaps -- "no Round 2 mobile-domain data"), and a bare head

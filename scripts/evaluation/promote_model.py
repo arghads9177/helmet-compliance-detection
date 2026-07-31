@@ -1,6 +1,7 @@
 """Promote a training round's checkpoint to the "currently blessed" model
-(`ml/models/best.pt`, read by `configs/inference.yaml` and everything downstream) and
-write its `artifacts/experiment_results/round<N>/metadata.json` record.
+(`ml/models/best.pt`, plus a regenerated `ml/models/best_openvino_model/` -- the faster
+CPU runtime `configs/inference.yaml` actually points the Predictor at, see the comment
+there) and write its `artifacts/experiment_results/round<N>/metadata.json` record.
 
 Round-independent by design: the only thing that changes between Round 1 and Round 2 is
 `--round`. Re-running this script for Round 2 overwrites `ml/models/best.pt` with the new
@@ -47,6 +48,24 @@ def git_commit() -> str:
     return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 
 
+def export_openvino(models_dir: Path, img_size: int) -> str:
+    """Regenerates ml/models/best_openvino_model/ from the just-promoted best.pt, at the
+    exact img_size configs/inference.yaml's Predictor will request. OpenVINO's static-
+    shape export runs ~3x faster on CPU than loading best.pt directly (see the comment on
+    model_weights in configs/inference.yaml) but only if its baked-in input shape matches
+    every inference call, and it embeds this round's weights -- so it must be regenerated
+    on every promotion, never left stale from a previous round."""
+    from ultralytics import YOLO
+
+    openvino_dir = models_dir / "best_openvino_model"
+    if openvino_dir.exists():
+        shutil.rmtree(openvino_dir)
+    model = YOLO(str(models_dir / "best.pt"))
+    exported = model.export(format="openvino", imgsz=img_size, dynamic=False, half=False)
+    logger.info("Exported OpenVINO IR for CPU inference -> %s", exported)
+    return str(exported)
+
+
 def copy_weights(checkpoint_dir: Path, models_dir: Path) -> list[str]:
     models_dir.mkdir(parents=True, exist_ok=True)
     exports = []
@@ -85,6 +104,11 @@ def main() -> None:
         default="data/processed",
         help="Where this version's split lives, for the metadata.json location field.",
     )
+    parser.add_argument(
+        "--skip-openvino-export",
+        action="store_true",
+        help="Skip regenerating ml/models/best_openvino_model/ (~90s) -- for fast dev/test promotions.",
+    )
     args = parser.parse_args()
 
     setup_logging()
@@ -110,6 +134,10 @@ def main() -> None:
         )
 
     exports = copy_weights(checkpoint_dir, models_dir)
+    if not args.skip_openvino_export:
+        inference_cfg = load_config("inference")
+        exports.append(export_openvino(models_dir, inference_cfg["img_size"]))
+
     training_date = datetime.fromtimestamp(
         (checkpoint_dir / "best.pt").stat().st_mtime, tz=timezone.utc
     ).strftime("%Y-%m-%d")

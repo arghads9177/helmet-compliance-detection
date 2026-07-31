@@ -182,10 +182,18 @@ machine emits an event. No authentication (out of scope, spec §3).
 
 ## 9. Deployment Design
 
-- **Export path:** PyTorch (`best.pt`) → ONNX (`model.export(format="onnx")`). TensorRT/
-  OpenVINO not needed for this POC's local-PC/GPU-workstation target.
-- **Quantization:** not planned for the POC — `yolo11n` at FP32/FP16 already meets the latency
-  budget on a local GPU; revisit only if CPU-only deployment misses the 10–15 FPS floor.
+- **Export path:** PyTorch (`best.pt`) → ONNX (`model.export(format="onnx")`) →
+  **OpenVINO** (`model.export(format="openvino")`, static shape). **Deviation from the
+  original plan** ("TensorRT/OpenVINO not needed"), made once Phase 8 deployment was
+  actually tried on this project's real target hardware — a CPU-only dev machine, not the
+  local-GPU-workstation this section originally assumed: PyTorch eager mode doesn't use
+  the CPU's vectorized kernels the way OpenVINO's graph compiler does, so the same FP32
+  weights ran ~3x faster (~586ms → ~170-200ms/frame) purely from the runtime-format
+  change, no accuracy difference. `configs/inference.yaml`'s `model_weights` points at
+  the OpenVINO IR (`ml/models/best_openvino_model/`); `scripts/evaluation/promote_model.py`
+  regenerates it on every promotion so it can't go stale relative to `best.pt`.
+- **Quantization:** still not planned for the POC — the OpenVINO export above is FP32, no
+  quantization; revisit only if a future CPU target still misses the 10–15 FPS floor.
 - **Serving:** FastAPI (`api-services/`), Uvicorn.
 - **Docker:** prepared as a stretch goal only — spec §3 explicitly excludes Docker/Kubernetes
   from the POC's required scope; the scaffold's `docker/` directory exists but isn't on the

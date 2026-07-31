@@ -4,6 +4,7 @@ inference -- api-services and ui-services import `Predictor`, never the raw mode
 promoted-weights path and thresholds stay centralized in one config-driven object."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +37,14 @@ class Predictor:
         img_size: int,
         device: str = "auto",
     ) -> None:
+        import torch
         from ultralytics import YOLO
+
+        # PyTorch's CPU intra-op thread pool defaults to half the logical CPUs, not all
+        # of them (e.g. 2 of 4 on this dev machine) -- letterbox/tensor pre- and
+        # post-processing around the OpenVINO/PyTorch forward pass runs through this pool
+        # either way, so leaving it capped under-uses the box for no benefit.
+        torch.set_num_threads(os.cpu_count() or 1)
 
         self.weights_path = Path(weights_path)
         self.conf_threshold = conf_threshold
