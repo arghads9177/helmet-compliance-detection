@@ -20,11 +20,16 @@ for path in (str(REPO_ROOT), str(API_SERVICES_DIR)):
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
+# "settings" (the route module) is aliased to avoid shadowing app.utils.config's
+# `settings` object, imported by that name a few lines below.
 from app.routes import camera, events, health, status, stream  # noqa: E402
+from app.routes import settings as zone_settings_routes  # noqa: E402
 from app.services.camera_manager import CameraManager  # noqa: E402
 from app.services.event_store import EventStore  # noqa: E402
 from app.services.live_state import LiveState  # noqa: E402
 from app.services.model_info import read_promoted_model_metadata  # noqa: E402
+from app.services.zone_runtime import ZoneRuntime  # noqa: E402
+from app.services.zone_settings_store import ZoneSettingsStore  # noqa: E402
 from app.utils.config import settings  # noqa: E402
 from scripts.utilities.config import load_config  # noqa: E402
 from scripts.utilities.logging_setup import setup_logging  # noqa: E402
@@ -57,6 +62,17 @@ async def lifespan(app: FastAPI):
     if settings.camera_url and app.state.model_loaded:
         app.state.camera_manager.connect(settings.camera_url)
 
+    app.state.zone_settings_store = ZoneSettingsStore(REPO_ROOT / api_cfg["zone_settings_path"])
+    loaded_zone_settings = app.state.zone_settings_store.load()
+    zone_cfg = inference_cfg["zone"]
+    app.state.zone_runtime = ZoneRuntime(
+        mode=loaded_zone_settings.mode,
+        polygon=loaded_zone_settings.polygon,
+        margin_px=zone_cfg["boundary_margin_px"],
+        enter_frames=zone_cfg["enter_frames"],
+        exit_frames=zone_cfg["exit_frames"],
+    )
+
     yield
 
     app.state.camera_manager.disconnect()
@@ -75,6 +91,7 @@ app.include_router(events.router)
 app.include_router(health.router)
 app.include_router(stream.router)
 app.include_router(camera.router)
+app.include_router(zone_settings_routes.router)
 
 
 if __name__ == "__main__":
