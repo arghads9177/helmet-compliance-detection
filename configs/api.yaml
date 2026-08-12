@@ -24,3 +24,9 @@ camera_max_retries: 5
 # definitive answer instead of guessing from the next 1Hz status poll.
 camera_connect_wait_seconds: 5.0
 camera_connect_poll_seconds: 0.25
+
+# Zone settings (Full Camera View / Polygon Zone): mutable at runtime via
+# PUT /api/settings/zone, so it can't live in configs/*.yaml like the rest of this file
+# (comment-heavy, lru_cache'd read). Same writable outputs/ dir as event_db_path/
+# snapshot_dir above; written atomically (tmp file + os.replace).
+zone_settings_path: outputs/zone_settings.json
