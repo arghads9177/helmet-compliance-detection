@@ -18,8 +18,10 @@ from pathlib import Path
 from app.services.event_store import EventStore
 from app.services.inference_worker import InferenceWorker
 from app.services.live_state import LiveState
+from app.services.zone_runtime import ZoneRuntime
 from ml.inference.predictor import Predictor
 from ml.postprocessing.compliance_state import ComplianceStateMachine
+from ml.postprocessing.track_compliance import TrackComplianceMonitor
 
 logger = logging.getLogger(__name__)
 
@@ -37,12 +39,14 @@ class CameraManager:
         event_store: EventStore,
         evidence_dir: Path,
         model_loaded: bool,
+        zone_runtime: ZoneRuntime,
     ) -> None:
         self._inference_cfg = inference_cfg
         self._api_cfg = api_cfg
         self._live_state = live_state
         self._event_store = event_store
         self._evidence_dir = evidence_dir
+        self._zone_runtime = zone_runtime
         # Public (not underscored): tests flip this directly to exercise connect()
         # without a real weights file on disk. See tests/test_camera.py.
         self.model_loaded = model_loaded
@@ -65,18 +69,31 @@ class CameraManager:
             self._stop_worker_locked()
             if self._predictor is None:
                 self._predictor = Predictor.from_config(self._inference_cfg)
-            state_machine = ComplianceStateMachine(
-                grace_frames=self._inference_cfg["violation_grace_frames"],
-                cooldown_seconds=self._inference_cfg["alert_cooldown_seconds"],
+            tracking_cfg = self._inference_cfg["tracking"]
+            tracking_enabled = tracking_cfg["enabled"]
+            compliance = (
+                TrackComplianceMonitor(
+                    violation_confirm_frames=tracking_cfg["violation_confirm_frames"],
+                    violation_clear_frames=tracking_cfg["violation_clear_frames"],
+                    per_track_cooldown_seconds=tracking_cfg["per_track_cooldown_seconds"],
+                    track_ttl_frames=tracking_cfg["track_ttl_frames"],
+                )
+                if tracking_enabled
+                else ComplianceStateMachine(
+                    grace_frames=self._inference_cfg["violation_grace_frames"],
+                    cooldown_seconds=self._inference_cfg["alert_cooldown_seconds"],
+                )
             )
             self._live_state.set_camera_url(camera_url)
             worker = InferenceWorker(
                 camera_source=camera_url,
                 predictor=self._predictor,
-                state_machine=state_machine,
+                compliance=compliance,
                 live_state=self._live_state,
                 event_store=self._event_store,
                 evidence_dir=self._evidence_dir,
+                zone_runtime=self._zone_runtime,
+                tracking_enabled=tracking_enabled,
                 retry_backoff_seconds=self._api_cfg["camera_retry_backoff_seconds"],
                 max_retries=self._api_cfg["camera_max_retries"],
             )
@@ -101,6 +118,11 @@ class CameraManager:
                 "stop_event. Accepted race for this POC.",
                 worker.camera_source,
             )
+        # A reconnect (same predictor, new worker) must never inherit tracks from the
+        # previous camera/stream -- reset_tracker() is a no-op if ByteTrack hasn't been
+        # built yet (predictor never called track()), so this is always safe.
+        if self._predictor is not None:
+            self._predictor.reset_tracker()
 
 
 async def wait_for_camera_connected(

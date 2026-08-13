@@ -62,17 +62,19 @@ zone:
   enter_frames: 3
   exit_frames: 5
 
-# Person tracking (Ultralytics ByteTrack) and per-track compliance. enabled: false keeps
+# Person tracking (Ultralytics ByteTrack) and per-track compliance. Wired into the worker
+# as of phase 5 of .claude/feature-specs/zone-settings-and-tracking.md: enabled: true
+# runs predictor.track() + TrackComplianceMonitor (per-track_id violations, two
+# simultaneous violators produce two events). Flip back to false to fall back to
 # predictor.predict() + the presence-based ComplianceStateMachine above exactly as they
-# are today -- the regression baseline and rollback switch. Do not flip this to true until
-# the zone/tracking pipeline (phases 1-5 of .claude/feature-specs/
-# zone-settings-and-tracking.md) is wired into the worker; until then this block is read
-# but unused. bytetrack.yaml over botsort.yaml: no ReID network, no global motion
-# compensation -- adds Kalman + Hungarian only, negligible against the ~170-200ms OpenVINO
-# forward pass above. violation_confirm/clear_frames mirror the confirm-then-clear shape
-# of violation_grace_frames above, but per-track_id instead of presence-based.
+# were pre-feature -- the regression baseline and rollback switch, still exercised by
+# ml/tests and the Phase 5 gate tests. bytetrack.yaml over botsort.yaml: no ReID network,
+# no global motion compensation -- adds Kalman + Hungarian only, negligible against the
+# ~170-200ms OpenVINO forward pass above. violation_confirm/clear_frames mirror the
+# confirm-then-clear shape of violation_grace_frames above, but per-track_id instead of
+# presence-based.
 tracking:
-  enabled: false
+  enabled: true
   tracker: bytetrack.yaml
   violation_confirm_frames: 3
   violation_clear_frames: 15

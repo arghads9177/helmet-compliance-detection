@@ -23,6 +23,11 @@ class LiveState:
     last_violation_time: datetime | None = None
     latest_annotated_jpeg: bytes | None = None
     model_version: str = "unknown"
+    frame_width: int = 0
+    frame_height: int = 0
+    zone_mode: str = "full_camera"
+    zone_name: str | None = None
+    persons_outside_zone: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def snapshot(self) -> dict:
@@ -38,6 +43,11 @@ class LiveState:
                 "total_violations": self.total_violations,
                 "last_violation_time": self.last_violation_time,
                 "model_version": self.model_version,
+                "frame_width": self.frame_width,
+                "frame_height": self.frame_height,
+                "zone_mode": self.zone_mode,
+                "zone_name": self.zone_name,
+                "persons_outside_zone": self.persons_outside_zone,
             }
 
     def latest_frame(self) -> bytes | None:
@@ -52,6 +62,11 @@ class LiveState:
         no_helmet_count: int,
         compliance_state: str,
         fps: float,
+        frame_width: int = 0,
+        frame_height: int = 0,
+        zone_mode: str = "full_camera",
+        zone_name: str | None = None,
+        persons_outside_zone: int = 0,
     ) -> None:
         with self._lock:
             self.latest_annotated_jpeg = annotated_jpeg
@@ -61,6 +76,11 @@ class LiveState:
             self.compliance_state = compliance_state
             self.fps = fps
             self.camera_connected = True
+            self.frame_width = frame_width
+            self.frame_height = frame_height
+            self.zone_mode = zone_mode
+            self.zone_name = zone_name
+            self.persons_outside_zone = persons_outside_zone
 
     def record_violation(self, timestamp: datetime) -> None:
         with self._lock:

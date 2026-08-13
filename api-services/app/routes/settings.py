@@ -33,15 +33,15 @@ def put_zone_settings(request: Request, body: ZoneSettingsRequest) -> ZoneSettin
 
 
 def _to_response(settings: ZoneSettings, request: Request) -> ZoneSettingsResponse:
-    # frame_width/frame_height come from LiveState starting in a later phase (once the
-    # worker records frame.shape); until then this always reports 0, which is exactly
-    # the "camera never connected" case the editor already has to handle.
+    # frame_width/frame_height come from LiveState, set by the worker from frame.shape on
+    # its first processed frame -- 0 until then, which is exactly the "camera never
+    # connected" case the editor already has to handle.
     live_state = request.app.state.live_state
     return ZoneSettingsResponse(
         mode=settings.mode.value,
         polygon=PolygonSchema(name=settings.polygon.name, points=settings.polygon.points) if settings.polygon else None,
         updated_at=settings.updated_at,
-        frame_width=getattr(live_state, "frame_width", 0),
-        frame_height=getattr(live_state, "frame_height", 0),
+        frame_width=live_state.frame_width,
+        frame_height=live_state.frame_height,
         config_error=settings.last_error,
     )

@@ -14,6 +14,9 @@ class EventResponse(BaseModel):
     detection: list[DetectionSchema]
     timestamp: str
     snapshot: str | None
+    trackId: int | None = None
+    zoneMode: str | None = None
+    zoneName: str | None = None
 
 
 class EventListResponse(BaseModel):

@@ -51,17 +51,6 @@ async def lifespan(app: FastAPI):
     app.state.model_version = metadata["version"] if metadata else "unknown"
     app.state.live_state.model_version = app.state.model_version
 
-    app.state.camera_manager = CameraManager(
-        inference_cfg=inference_cfg,
-        api_cfg=api_cfg,
-        live_state=app.state.live_state,
-        event_store=app.state.event_store,
-        evidence_dir=REPO_ROOT / api_cfg["snapshot_dir"],
-        model_loaded=app.state.model_loaded,
-    )
-    if settings.camera_url and app.state.model_loaded:
-        app.state.camera_manager.connect(settings.camera_url)
-
     app.state.zone_settings_store = ZoneSettingsStore(REPO_ROOT / api_cfg["zone_settings_path"])
     loaded_zone_settings = app.state.zone_settings_store.load()
     zone_cfg = inference_cfg["zone"]
@@ -72,6 +61,18 @@ async def lifespan(app: FastAPI):
         enter_frames=zone_cfg["enter_frames"],
         exit_frames=zone_cfg["exit_frames"],
     )
+
+    app.state.camera_manager = CameraManager(
+        inference_cfg=inference_cfg,
+        api_cfg=api_cfg,
+        live_state=app.state.live_state,
+        event_store=app.state.event_store,
+        evidence_dir=REPO_ROOT / api_cfg["snapshot_dir"],
+        model_loaded=app.state.model_loaded,
+        zone_runtime=app.state.zone_runtime,
+    )
+    if settings.camera_url and app.state.model_loaded:
+        app.state.camera_manager.connect(settings.camera_url)
 
     yield
 

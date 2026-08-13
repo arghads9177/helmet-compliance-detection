@@ -9,6 +9,12 @@ class _FakePredictor:
     def predict(self, frame):
         return []
 
+    def track(self, frame):
+        return []
+
+    def reset_tracker(self):
+        pass
+
 
 class _FakeCapture:
     def __init__(self, source):

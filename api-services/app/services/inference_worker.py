@@ -18,51 +18,99 @@ import cv2
 
 from app.services.event_store import EventStore
 from app.services.live_state import LiveState
+from app.services.zone_runtime import ZoneRuntime
 from ml.inference.predictor import Detection, Predictor
 from ml.postprocessing.compliance_state import ComplianceStateMachine
 from ml.postprocessing.evidence import draw_detections, render_evidence, save_evidence
+from ml.postprocessing.track_compliance import TrackComplianceMonitor
+from ml.postprocessing.zone import ZoneFilter, ZoneMode
 
 logger = logging.getLogger(__name__)
+
+ComplianceMonitor = ComplianceStateMachine | TrackComplianceMonitor
 
 
 def process_frame(
     predictor: Predictor,
-    state_machine: ComplianceStateMachine,
+    compliance: ComplianceMonitor,
     frame,
     timestamp: datetime,
     camera_id: str,
     evidence_dir: Path,
     live_state: LiveState,
     event_store: EventStore,
+    zone_runtime: ZoneRuntime | None = None,
+    tracking_enabled: bool = False,
     fps: float = 0.0,
 ) -> tuple[bytes, list[Detection]]:
-    """Runs one frame through predict -> state machine -> (on violation) evidence +
-    event storage, and writes the result into `live_state`. Returns the annotated JPEG
-    bytes and the raw detections, for callers (tests, the stream worker) that want them."""
-    detections = predictor.predict(frame)
-    annotated = draw_detections(frame, detections)
+    """Runs one frame through detect/track -> zone filter -> compliance -> (on
+    violation) evidence + event storage, and writes the result into `live_state`.
+    Returns the annotated JPEG bytes and the *active* (in-zone) detections, for callers
+    (tests, the stream worker) that want them.
+
+    `zone_runtime` and `tracking_enabled` default to None/False so existing callers get
+    the exact full_camera + presence-based pipeline unchanged --
+    `ZoneFilter.full_camera().split()` evaluates no geometry at all, and `compliance` is
+    driven the same way `ComplianceStateMachine` always was (§17 backward-compat
+    guarantee, verified by construction rather than by branching on a mode flag here).
+    """
+    if zone_runtime is not None and zone_runtime.take_reset():
+        # Zone change: reset the tracker and per-track compliance state together so no
+        # track_id or streak survives across it (§B.7/§27-28). `compliance.reset` only
+        # exists on TrackComplianceMonitor -- ComplianceStateMachine has nothing to reset
+        # here since it isn't per-track.
+        predictor.reset_tracker()
+        reset = getattr(compliance, "reset", None)
+        if reset is not None:
+            reset()
+
+    raw_detections = predictor.track(frame) if tracking_enabled else predictor.predict(frame)
+
+    zone_filter = zone_runtime.current() if zone_runtime is not None else ZoneFilter.full_camera()
+    active, inactive = zone_filter.split(raw_detections, frame.shape)
+    polygon_px = zone_filter.pixel_points(frame.shape) if zone_filter.mode is ZoneMode.POLYGON else None
+
+    annotated = draw_detections(frame, active, inactive=inactive, polygon_px=polygon_px)
     ok, buffer = cv2.imencode(".jpg", annotated)
     annotated_jpeg = buffer.tobytes() if ok else b""
 
-    person_count = len(detections)
-    helmet_count = sum(1 for d in detections if d.class_name == "helmet")
-    no_helmet_count = sum(1 for d in detections if d.is_no_helmet)
+    person_count = len(active)
+    helmet_count = sum(1 for d in active if d.class_name == "helmet")
+    no_helmet_count = sum(1 for d in active if d.is_no_helmet)
 
-    event = state_machine.update(detections, timestamp)
+    if isinstance(compliance, TrackComplianceMonitor):
+        events: list = compliance.update(active, timestamp)
+        aggregate_state = compliance.aggregate_state()
+    else:
+        single_event = compliance.update(active, timestamp)
+        events = [single_event] if single_event is not None else []
+        aggregate_state = compliance.state.value
+
+    zone_mode, zone_name = zone_runtime.describe() if zone_runtime is not None else ("full_camera", None)
 
     live_state.update_frame(
         annotated_jpeg=annotated_jpeg,
         person_count=person_count,
         helmet_count=helmet_count,
         no_helmet_count=no_helmet_count,
-        compliance_state=state_machine.state.value,
+        compliance_state=aggregate_state,
         fps=fps,
+        frame_width=frame.shape[1],
+        frame_height=frame.shape[0],
+        zone_mode=zone_mode,
+        zone_name=zone_name,
+        persons_outside_zone=len(inactive),
     )
 
-    if event is not None:
-        evidence_annotated, evidence_original = render_evidence(frame, detections, event.timestamp)
-        annotated_path, _ = save_evidence(evidence_annotated, evidence_original, evidence_dir, event.event_id)
-        event_store.add_event(
+    for event in events:
+        evidence_annotated, evidence_original = render_evidence(
+            frame, event.detections, event.timestamp, inactive=inactive, polygon_px=polygon_px
+        )
+        # Insert first (snapshot=None) to obtain the unique EVTnnnn id, then name the
+        # evidence files from it and fill the snapshot column back in -- otherwise
+        # filenames come from a locally-restarting counter and a reconnect silently
+        # overwrites a previous event's evidence (§24 evidence-filename fix).
+        record = event_store.add_event(
             camera_id=camera_id,
             event_type="helmet_violation",
             detection=[
@@ -70,12 +118,17 @@ def process_frame(
                 for d in event.detections
             ],
             timestamp=event.timestamp,
-            snapshot=str(annotated_path),
+            snapshot=None,
+            track_id=getattr(event, "track_id", None),
+            zone_mode=zone_mode,
+            zone_name=zone_name,
         )
+        annotated_path, _ = save_evidence(evidence_annotated, evidence_original, evidence_dir, record.event_id)
+        event_store.set_snapshot(record.event_id, str(annotated_path))
         live_state.record_violation(event.timestamp)
-        logger.info("Violation event stored for camera %s at %s", camera_id, event.timestamp)
+        logger.info("Violation event %s stored for camera %s at %s", record.event_id, camera_id, event.timestamp)
 
-    return annotated_jpeg, detections
+    return annotated_jpeg, active
 
 
 class InferenceWorker:
@@ -88,20 +141,24 @@ class InferenceWorker:
         self,
         camera_source: str | int,
         predictor: Predictor,
-        state_machine: ComplianceStateMachine,
+        compliance: ComplianceMonitor,
         live_state: LiveState,
         event_store: EventStore,
         evidence_dir: Path,
+        zone_runtime: ZoneRuntime | None = None,
+        tracking_enabled: bool = False,
         camera_id: str = "camera-1",
         retry_backoff_seconds: float = 2.0,
         max_retries: int = 5,
     ) -> None:
         self.camera_source = camera_source
         self.predictor = predictor
-        self.state_machine = state_machine
+        self.compliance = compliance
         self.live_state = live_state
         self.event_store = event_store
         self.evidence_dir = evidence_dir
+        self.zone_runtime = zone_runtime
+        self.tracking_enabled = tracking_enabled
         self.camera_id = camera_id
         self.retry_backoff_seconds = retry_backoff_seconds
         self.max_retries = max_retries
@@ -150,8 +207,9 @@ class InferenceWorker:
                 fps = 1.0 / (now - last_time) if now > last_time else 0.0
                 last_time = now
                 process_frame(
-                    self.predictor, self.state_machine, frame, datetime.now(),
-                    self.camera_id, self.evidence_dir, self.live_state, self.event_store, fps=fps,
+                    self.predictor, self.compliance, frame, datetime.now(),
+                    self.camera_id, self.evidence_dir, self.live_state, self.event_store,
+                    zone_runtime=self.zone_runtime, tracking_enabled=self.tracking_enabled, fps=fps,
                 )
             capture.release()
             self.live_state.set_disconnected()

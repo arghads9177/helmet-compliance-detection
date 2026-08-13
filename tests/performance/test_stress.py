@@ -105,7 +105,7 @@ def test_camera_disconnect_then_reconnect_recovers(monkeypatch, tmp_path):
     worker = InferenceWorker(
         camera_source="fake://camera",
         predictor=StubPredictor(),
-        state_machine=ComplianceStateMachine(grace_frames=15, cooldown_seconds=0),
+        compliance=ComplianceStateMachine(grace_frames=15, cooldown_seconds=0),
         live_state=live_state,
         event_store=EventStore(tmp_path / "events.db"),
         evidence_dir=tmp_path / "evidence",
@@ -160,6 +160,8 @@ def test_concurrent_status_reads_during_frame_writes_do_not_corrupt_state(tmp_pa
                     "camera_connected", "camera_url", "fps", "compliance_state",
                     "person_count", "helmet_count", "no_helmet_count",
                     "total_violations", "last_violation_time", "model_version",
+                    "frame_width", "frame_height", "zone_mode", "zone_name",
+                    "persons_outside_zone",
                 }
             except Exception as exc:  # pragma: no cover - failure path
                 errors.append(exc)
