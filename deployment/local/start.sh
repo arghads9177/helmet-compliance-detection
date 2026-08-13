@@ -21,6 +21,16 @@ UI_LOG="$LOG_DIR/ui-services.local.log"
 API_PORT=8000
 UI_PORT=4200
 
+# exFAT (no POSIX symlinks) can't host `uv`'s default .venv -- see README/CLAUDE.md.
+# If the repo's own .venv is missing/broken and the caller hasn't already pointed
+# UV_PROJECT_ENVIRONMENT elsewhere, default to the off-mount path documented there
+# (~/.venvs/<repo-name>) rather than requiring it to be pre-exported in the caller's
+# shell profile, since `uv run` otherwise fails with "not a valid Python environment".
+if [[ -z "${UV_PROJECT_ENVIRONMENT:-}" && ! -x "$REPO_ROOT/.venv/bin/python" ]]; then
+    export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/$(basename "$REPO_ROOT")"
+    echo "Repo .venv missing/broken (exFAT symlink limitation) -- using UV_PROJECT_ENVIRONMENT=$UV_PROJECT_ENVIRONMENT" >&2
+fi
+
 mkdir -p "$RUN_DIR" "$LOG_DIR"
 
 port_in_use() {
