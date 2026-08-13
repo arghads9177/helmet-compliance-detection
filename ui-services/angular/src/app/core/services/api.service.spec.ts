@@ -37,6 +37,11 @@ describe('ApiService', () => {
       total_violations: 0,
       last_violation_time: null,
       model_version: 'round1',
+      frame_width: 640,
+      frame_height: 480,
+      zone_mode: 'full_camera',
+      zone_name: null,
+      persons_outside_zone: 0,
     });
   });
 
@@ -86,5 +91,45 @@ describe('ApiService', () => {
     const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/camera/disconnect`);
     expect(req.request.method).toBe('POST');
     req.flush({ camera_connected: false, message: 'Disconnected' });
+  });
+
+  it('fetches zone settings', () => {
+    service.getZoneSettings().subscribe((settings) => {
+      expect(settings.mode).toBe('full_camera');
+    });
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/settings/zone`);
+    expect(req.request.method).toBe('GET');
+    req.flush({
+      mode: 'full_camera',
+      polygon: null,
+      updated_at: null,
+      frame_width: 0,
+      frame_height: 0,
+      config_error: null,
+    });
+  });
+
+  it('PUTs a zone settings body to /api/settings/zone', () => {
+    const body = {
+      mode: 'polygon' as const,
+      polygon: { name: 'Zone 1', points: [[0.1, 0.1], [0.6, 0.1], [0.6, 0.6]] as [number, number][] },
+    };
+
+    service.saveZoneSettings(body).subscribe((settings) => {
+      expect(settings.mode).toBe('polygon');
+    });
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/api/settings/zone`);
+    expect(req.request.method).toBe('PUT');
+    expect(req.request.body).toEqual(body);
+    req.flush({
+      mode: 'polygon',
+      polygon: body.polygon,
+      updated_at: '2026-08-13T09:00:00',
+      frame_width: 640,
+      frame_height: 480,
+      config_error: null,
+    });
   });
 });

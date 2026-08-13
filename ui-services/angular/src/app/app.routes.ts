@@ -11,5 +11,10 @@ export const routes: Routes = [
     path: 'events',
     loadComponent: () => import('./features/event-log/event-log').then((m) => m.EventLog),
   },
+  {
+    path: 'settings/zone',
+    loadComponent: () =>
+      import('./features/zone-settings/zone-settings').then((m) => m.ZoneSettings),
+  },
   { path: '**', redirectTo: 'live' },
 ];

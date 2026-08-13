@@ -7,6 +7,7 @@ import { CameraConnectResponse, CameraDisconnectResponse } from '../models/camer
 import { EventListResponse, EventRecord } from '../models/event.model';
 import { HealthResponse } from '../models/health.model';
 import { StatusResponse } from '../models/status.model';
+import { ZoneSettings, ZoneSettingsRequest } from '../models/zone.model';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -47,5 +48,13 @@ export class ApiService {
 
   disconnectCamera(): Observable<CameraDisconnectResponse> {
     return this.http.post<CameraDisconnectResponse>(`${this.baseUrl}/api/camera/disconnect`, {});
+  }
+
+  getZoneSettings(): Observable<ZoneSettings> {
+    return this.http.get<ZoneSettings>(`${this.baseUrl}/api/settings/zone`);
+  }
+
+  saveZoneSettings(settings: ZoneSettingsRequest): Observable<ZoneSettings> {
+    return this.http.put<ZoneSettings>(`${this.baseUrl}/api/settings/zone`, settings);
   }
 }

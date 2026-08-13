@@ -1,0 +1,106 @@
+<div class="space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5">
+      <h2 class="text-lg font-semibold text-text">Zone Settings</h2>
+      @if (saving()) {
+        <app-badge variant="neutral">Saving…</app-badge>
+      } @else if (dirty()) {
+        <app-badge variant="warn">Unsaved changes</app-badge>
+      } @else {
+        <app-badge variant="ok">Saved</app-badge>
+      }
+    </div>
+
+    <div class="flex items-center gap-2">
+      <button
+        type="button"
+        class="rounded-lg border border-line-strong px-3 py-1.5 text-sm font-semibold text-text-dim transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="loading() || saving() || draftPoints().length === 0"
+        (click)="clear()"
+      >
+        Clear
+      </button>
+      <button
+        type="button"
+        class="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-semibold text-white transition-colors duration-150 ease-out hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-0 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="loading() || saving() || !dirty()"
+        (click)="save()"
+      >
+        Save
+      </button>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <app-card>
+      <p class="text-sm text-text-dim">Loading zone settings…</p>
+    </app-card>
+  } @else {
+    <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <app-card padding="sm">
+        <app-polygon-editor
+          [streamUrl]="streamUrl"
+          [frameWidth]="saved()?.frame_width ?? 0"
+          [frameHeight]="saved()?.frame_height ?? 0"
+          [disabled]="mode() === 'full_camera'"
+          [(points)]="draftPoints"
+        />
+      </app-card>
+
+      <div class="space-y-4">
+        <app-card title="Detection Area">
+          <div role="radiogroup" aria-label="Detection area mode" class="flex flex-col gap-2">
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="mode() === 'full_camera'"
+              class="rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
+              [class.border-brand-500]="mode() === 'full_camera'"
+              [class.bg-surface-2]="mode() === 'full_camera'"
+              [class.text-text]="mode() === 'full_camera'"
+              [class.border-line]="mode() !== 'full_camera'"
+              [class.text-text-dim]="mode() !== 'full_camera'"
+              (click)="selectMode('full_camera')"
+            >
+              Full Camera View
+            </button>
+            <button
+              type="button"
+              role="radio"
+              [attr.aria-checked]="mode() === 'polygon'"
+              class="rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
+              [class.border-brand-500]="mode() === 'polygon'"
+              [class.bg-surface-2]="mode() === 'polygon'"
+              [class.text-text]="mode() === 'polygon'"
+              [class.border-line]="mode() !== 'polygon'"
+              [class.text-text-dim]="mode() !== 'polygon'"
+              (click)="selectMode('polygon')"
+            >
+              Polygon Zone Selection
+            </button>
+          </div>
+        </app-card>
+
+        <app-card title="Zone Status">
+          <p class="text-sm text-text">
+            Active Mode: {{ mode() === 'polygon' ? 'Polygon Zone' : 'Full Camera View' }}
+          </p>
+          @if (mode() === 'polygon') {
+            <p class="mt-1 text-xs text-text-dim">Zone Status: {{ dirty() ? 'Unsaved changes' : 'Saved' }}</p>
+            <p class="mt-1 text-xs text-text-dim">{{ draftPoints().length }} point(s) selected</p>
+          }
+        </app-card>
+
+        @if (errors().length > 0) {
+          <app-card padding="sm">
+            <ul class="space-y-1 text-xs text-danger-400">
+              @for (error of errors(); track error) {
+                <li>{{ error }}</li>
+              }
+            </ul>
+          </app-card>
+        }
+      </div>
+    </div>
+  }
+</div>

@@ -18,6 +18,11 @@ function statusWith(overrides: Partial<StatusResponse>): StatusResponse {
     total_violations: 0,
     last_violation_time: null,
     model_version: 'round1',
+    frame_width: 640,
+    frame_height: 480,
+    zone_mode: 'full_camera',
+    zone_name: null,
+    persons_outside_zone: 0,
     ...overrides,
   };
 }
