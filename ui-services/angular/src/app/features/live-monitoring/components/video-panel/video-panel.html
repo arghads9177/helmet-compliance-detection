@@ -15,6 +15,7 @@
       ></span>
       {{ status()?.camera_connected ? 'Connected' : 'Disconnected' }}
     </span>
+    <span class="rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-text">{{ detectionAreaLabel() }}</span>
     <span class="ml-auto font-medium tabular-nums">{{ (status()?.fps ?? 0) | number: '1.0-1' }} FPS</span>
     @if (statusUnreachable()) {
       <span class="rounded-full bg-danger-500/15 px-2 py-0.5 text-xs font-medium text-danger-400"
@@ -32,6 +33,8 @@
       [helmetCount]="status()?.helmet_count ?? 0"
       [noHelmetCount]="status()?.no_helmet_count ?? 0"
       [complianceState]="status()?.compliance_state ?? '—'"
+      [zoneMode]="status()?.zone_mode ?? 'full_camera'"
+      [personsOutsideZone]="status()?.persons_outside_zone ?? 0"
     />
 
     <div

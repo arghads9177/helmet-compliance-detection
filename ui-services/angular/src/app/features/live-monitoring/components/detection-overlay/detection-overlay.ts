@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-detection-overlay',
@@ -10,6 +10,10 @@ export class DetectionOverlay {
   readonly helmetCount = input(0);
   readonly noHelmetCount = input(0);
   readonly complianceState = input('—');
+  readonly zoneMode = input('full_camera');
+  readonly personsOutsideZone = input(0);
+
+  readonly isPolygonMode = computed(() => this.zoneMode() === 'polygon');
 
   readonly collapsed = signal(false);
 

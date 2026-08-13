@@ -29,4 +29,12 @@ export class VideoPanel {
   readonly isViolationActive = input(false);
 
   readonly stateChipClasses = computed(() => STATE_CHIP_CLASSES[this.cameraDisplayState()]);
+
+  readonly detectionAreaLabel = computed(() => {
+    const status = this.status();
+    if (status?.zone_mode === 'polygon') {
+      return `Detection Area: ${status.zone_name ?? 'Zone'}`;
+    }
+    return 'Detection Area: Full Camera View';
+  });
 }

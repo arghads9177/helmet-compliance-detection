@@ -36,6 +36,12 @@
         <dt class="text-text-dim">No Helmet</dt>
         <dd class="font-semibold tabular-nums text-danger-400">{{ noHelmetCount() }}</dd>
       </div>
+      @if (isPolygonMode()) {
+        <div class="flex items-center justify-between">
+          <dt class="text-text-dim">Outside zone</dt>
+          <dd class="font-semibold tabular-nums">{{ personsOutsideZone() }}</dd>
+        </div>
+      }
       <div class="flex items-center justify-between border-t border-line pt-1.5">
         <dt class="text-text-dim">State</dt>
         <dd class="font-semibold">{{ complianceState() }}</dd>

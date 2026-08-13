@@ -96,4 +96,27 @@ describe('VideoPanel', () => {
 
     expect(fixture.nativeElement.firstElementChild.className).toContain('animate-pulse-glow');
   });
+
+  it('shows the Full Camera View detection area label by default', () => {
+    const fixture = TestBed.createComponent(VideoPanel);
+    fixture.componentRef.setInput('streamUrl', 'http://example.test/api/stream');
+    fixture.componentRef.setInput('status', statusWith({ zone_mode: 'full_camera' }));
+    fixture.componentRef.setInput('cameraDisplayState', 'no_person');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Detection Area: Full Camera View');
+  });
+
+  it('shows the zone name in the detection area label when in polygon mode', () => {
+    const fixture = TestBed.createComponent(VideoPanel);
+    fixture.componentRef.setInput('streamUrl', 'http://example.test/api/stream');
+    fixture.componentRef.setInput(
+      'status',
+      statusWith({ zone_mode: 'polygon', zone_name: 'Loading Dock' }),
+    );
+    fixture.componentRef.setInput('cameraDisplayState', 'no_person');
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Detection Area: Loading Dock');
+  });
 });
